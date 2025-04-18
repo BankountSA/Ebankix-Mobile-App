@@ -1,0 +1,274 @@
+import React, { useState } from 'react';
+import { View, Text, TouchableOpacity, Animated, StyleSheet, Dimensions } from 'react-native';
+import TextStyle from './TextStyle/textStyle';
+import { useTheme } from '../context/ThemeProvider';
+import { widthPercentageToDP as wp, heightPercentageToDP as hp } from 'react-native-responsive-screen';
+import { ScaledSheet, scale, moderateScale, verticalScale } from 'react-native-size-matters';
+
+
+
+const screenHeight = Dimensions.get('window').height;
+const screenWidth = Dimensions.get('window').width;
+
+const BouncingButton = ({ onPress, title }) => {
+  const [scale] = useState(new Animated.Value(1));
+  const { theme } = useTheme();
+
+
+  const bounceButton = () => {
+    Animated.spring(scale, {
+      toValue: 0.95,
+      friction: 3,
+      useNativeDriver: true,
+    }).start(() => {
+      Animated.spring(scale, {
+        toValue: 1,
+        friction: 3,
+        useNativeDriver: true,
+      }).start();
+    });
+  };
+
+  return (
+    <View style={{ paddingBottom: 5, paddingTop: 2 }}>
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <TouchableOpacity onPress={() => { bounceButton(); onPress(); }}>
+          <View style={styles.button}>
+            <Text style={TextStyle(theme).button}>{title}</Text>
+          </View>
+        </TouchableOpacity>
+      </Animated.View>
+    </View>
+  );
+};
+
+const SubmitButton = ({ onPress, title }) => {
+  const [scale] = useState(new Animated.Value(1));
+  const { theme } = useTheme();
+
+
+  const bounceButton = () => {
+    Animated.spring(scale, {
+      toValue: 0.95,
+      friction: 3,
+      useNativeDriver: true,
+    }).start(() => {
+      Animated.spring(scale, {
+        toValue: 1,
+        friction: 3,
+        useNativeDriver: true,
+      }).start();
+    });
+  };
+
+  return (
+    <View style={{}}>
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <TouchableOpacity onPress={() => { bounceButton(); onPress(); }}>
+          <View style={styles.submitButton}>
+            <Text style={TextStyle(theme).buttonSubmit}>{title}</Text>
+          </View>
+        </TouchableOpacity>
+      </Animated.View>
+    </View>
+  );
+};
+
+const SaveChangesButton = ({ onPress, title }) => {
+  const [scale] = useState(new Animated.Value(1));
+  const { theme } = useTheme();
+
+
+  const bounceButton = () => {
+    Animated.spring(scale, {
+      toValue: 0.95,
+      friction: 3,
+      useNativeDriver: true,
+    }).start(() => {
+      Animated.spring(scale, {
+        toValue: 1,
+        friction: 3,
+        useNativeDriver: true,
+      }).start();
+    });
+  };
+
+  return (
+    <View style={{}}>
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <TouchableOpacity onPress={() => { bounceButton(); onPress(); }}>
+          <View style={styles.saveChangesButton}>
+            <Text style={TextStyle(theme).buttonSubmit}>{title}</Text>
+          </View>
+        </TouchableOpacity>
+      </Animated.View>
+    </View>
+  );
+};
+
+const CancelButton = ({ onPress, title }) => {
+  const [scale] = useState(new Animated.Value(1));
+  const { theme } = useTheme();
+
+
+  const bounceButton = () => {
+    Animated.spring(scale, {
+      toValue: 0.95,
+      friction: 3,
+      useNativeDriver: true,
+    }).start(() => {
+      Animated.spring(scale, {
+        toValue: 1,
+        friction: 3,
+        useNativeDriver: true,
+      }).start();
+    });
+  };
+
+  return (
+    <View style={{}}>
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <TouchableOpacity onPress={() => { bounceButton(); onPress(); }}>
+          <View style={[styles.cancelButton, {
+            backgroundColor: theme.popupBG,
+            borderColor: theme.text.codeRoute,
+          }]}>
+            <Text style={TextStyle(theme).buttonCancel}>{title}</Text>
+          </View>
+        </TouchableOpacity>
+      </Animated.View>
+    </View>
+  );
+};
+
+const ResetButton = ({ onPress, title }) => {
+  const [scale] = useState(new Animated.Value(1));
+  const { theme } = useTheme();
+
+
+  const bounceButton = () => {
+    Animated.spring(scale, {
+      toValue: 0.95,
+      friction: 3,
+      useNativeDriver: true,
+    }).start(() => {
+      Animated.spring(scale, {
+        toValue: 1,
+        friction: 3,
+        useNativeDriver: true,
+      }).start();
+    });
+  };
+
+  return (
+    <View style={{}}>
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <TouchableOpacity onPress={() => { bounceButton(); onPress(); }}>
+          <View style={[styles.resetButton, {
+            backgroundColor: theme.disableRed,
+            borderColor: theme.disableRed,
+          }]}>
+            <Text style={TextStyle(theme).resetCancel}>{title}</Text>
+          </View>
+        </TouchableOpacity>
+      </Animated.View>
+    </View>
+  );
+};
+
+const SearchButton = ({ onPress, title }) => {
+  const [scale] = useState(new Animated.Value(1));
+  const { theme } = useTheme();
+
+
+  const bounceButton = () => {
+    Animated.spring(scale, {
+      toValue: 0.95,
+      friction: 3,
+      useNativeDriver: true,
+    }).start(() => {
+      Animated.spring(scale, {
+        toValue: 1,
+        friction: 3,
+        useNativeDriver: true,
+      }).start();
+    });
+  };
+
+  return (
+    <View style={{}}>
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <TouchableOpacity onPress={() => { bounceButton(); onPress(); }}>
+        <View style={styles.searchButton}>
+            <Text style={TextStyle(theme).buttonSubmit}>{title}</Text>
+          </View>
+        </TouchableOpacity>
+      </Animated.View>
+    </View>
+  );
+};
+
+
+const styles = StyleSheet.create({
+
+  cancelButton: {
+    borderWidth: 1,
+
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: 100, // Button width is 80% of the screen width
+    height: 40,
+    borderRadius: 5,
+  },
+
+  resetButton: {
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: screenWidth * 0.41,
+    height: screenHeight * 0.05,
+    borderRadius: 5,
+  },
+  searchButton: {
+    backgroundColor: '#FFDD55',
+    borderColor: '#000000',
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: screenWidth * 0.41,
+    height: screenHeight * 0.05,
+    borderRadius: 5,
+  },
+  submitButton: {
+    backgroundColor: '#FFDD55',
+    borderColor: '#000000',
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: 100, // Button width is 80% of the screen width
+    height: 40,
+    borderRadius: 5,
+  },
+
+  saveChangesButton: {
+    backgroundColor: '#FFDD55',
+    borderColor: '#000000',
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: 130, // Button width is 80% of the screen width
+    height: 40,
+    borderRadius: 5,
+  },
+  button: {
+    backgroundColor: '#FFDD55',
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: '100%', // Button width is 80% of the screen width
+    height: wp('12%'),
+    borderRadius: 10, // Adjust this value for more or less curvature
+
+  },
+
+});
+
+export { BouncingButton, CancelButton, SubmitButton, SaveChangesButton, ResetButton,SearchButton };
+
+
