@@ -1,0 +1,19 @@
+<svg width="464" height="157" viewBox="0 0 464 157" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_bd_337_1643)">
+<rect x="38" y="34" width="388" height="80" rx="40" fill="white"/>
+</g>
+<defs>
+<filter id="filter0_bd_337_1643" x="0.0266685" y="0.773335" width="463.947" height="155.947" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feGaussianBlur in="BackgroundImageFix" stdDeviation="11.2733"/>
+<feComposite in2="SourceAlpha" operator="in" result="effect1_backgroundBlur_337_1643"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="4.74667"/>
+<feGaussianBlur stdDeviation="18.9867"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 0.866667 0 0 0 0 0.333333 0 0 0 0.03 0"/>
+<feBlend mode="normal" in2="effect1_backgroundBlur_337_1643" result="effect2_dropShadow_337_1643"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect2_dropShadow_337_1643" result="shape"/>
+</filter>
+</defs>
+</svg>
