@@ -1,4 +1,4 @@
-import { View, Text, Modal, StatusBar, SafeAreaView, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
+import { View, Text, Modal, StatusBar, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler, KeyboardAvoidingView, Platform } from 'react-native';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import TextStyle from '../../../styles/TextStyle/textStyle';
 import { useTheme } from '../../../context/ThemeProvider';
@@ -10,7 +10,6 @@ import Loader from '../../../utils/loader';
 import ToastNotification from '../../../utils/toast/toastNotification';
 import moment from 'moment';
 import DropdownIcon from '../../../styles/commonSVG/dropdown/dropdownIcon';
-import { handleGetAccountDetails } from '../TBA/transferBAController';
 import { Formik } from 'formik';
 import { OWTValidationSchema, TBAValidationSchema } from '../../../utils/validate';
 import UploadIcon from '../../../styles/commonSVG/kyc/upload';
@@ -19,16 +18,14 @@ import CheckIcon from '../../../styles/commonSVG/register/check';
 import DarkCheckIcon from '../../../styles/commonSVG/register/darkCheck';
 import UncheckIcon from '../../../styles/commonSVG/register/uncheck';
 import FilePickerBottomSheet from '../../../utils/fileUpload';
-import { fetchTransactionFeeDebounced, fetchTransactionFeeDebouncedOWT, handleGetDebitAccountDetail, handleOWtRequest } from './owtController';
+import { fetchTransactionFeeDebounced, fetchTransactionFeeDebouncedOWT, handleGetDebitAccountDetail, handleOWtRequest, handleOtpRequest, handleSendOWT } from './owtController';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
 export default function OWTView({ route }) {
     const { isPickingMedia } = route.params; // Extract isPickingMedia from params
-
-
 
     const { theme, isLightTheme } = useTheme();
     const navigation = useNavigation(); // Initialize navigation
@@ -52,22 +49,39 @@ export default function OWTView({ route }) {
     const [transactionFee, setTransactionFee] = useState(null);
     const [convertedAmount, setConvertedAmount] = useState(null);
     const [feeError, setFeeError] = useState(null);
+    const [otpField, setOtpField] = useState(false);
 
+    const [currencyOne, setCurrencyOne] = useState(null);
+    const [currencyTwo, setCurrencyTwo] = useState(null);
+    const [exchangeRate, setExchangeRate] = useState(null);
 
     useFocusEffect(
         useCallback(() => {
-            handleGetDebitAccountDetail(setIsLoading, setAccData);
+            let isActive = true;
+
+            const fetchData = async () => {
+                if (!isActive) return;
+
+                await handleGetDebitAccountDetail(setIsLoading, setAccData, toastRef);
+
+                await handleOtpRequest(setIsLoading, toastRef, setOtpField);
+            };
+
+            fetchData();
+
+            return () => {
+                isActive = false;
+            };
         }, [])
     );
+
     const handleBankCountryDropdownToggle = () => {
         setIsBankCountryDropdownVisible(!isBankCountryDropdownVisible);
     };
 
-
     const handleCustomerCountryDropdownToggle = () => {
         setIsCustomerCountryDropdownVisible(!isCustomerCountryDropdownVisible);
     };
-
 
     const handleIntermediarybankCountryDropdownToggle = () => {
         setisIntermediarybankCountryDropdownVisible(!isIntermediarybankCountryDropdownVisible);
@@ -77,7 +91,6 @@ export default function OWTView({ route }) {
         console.log("Opening Image Modal with URI:", imageUri);
 
         if (!imageUri) {
-            console.error("Error: No image URI provided.");
             return;
         }
         const formattedUri = imageUri.startsWith("http") ? { uri: imageUri } : { uri: `file://${imageUri}` };
@@ -85,8 +98,6 @@ export default function OWTView({ route }) {
         setSelectedImage(formattedUri);
         setImageModalVisible(true);
     };
-
-
 
     useFocusEffect(
         useCallback(() => {
@@ -99,19 +110,15 @@ export default function OWTView({ route }) {
         }, [])
     );
 
-
-
     const accDebitOptions = accData.length
         ? accData.map((item) => ({
             id: item.id,
             label: item.accountNumber,
             initialBalance: item.initialBalance,
             currency: item.currency,
-            accType:  item.corporateAccType ? item.corporateAccType : item.accountType
+            accType: item.corporateAccType ? item.corporateAccType : item.accountType
         }))
         : [{ id: '0', label: 'No accounts found' }];
-
-
 
     useEffect(() => {
         const backAction = () => {
@@ -124,13 +131,11 @@ export default function OWTView({ route }) {
         return () => backHandler.remove();
     }, [navigation]);
 
-
     const countryBankOption = countryData.map((item) => ({
         id: item.id,
         label: item.name,
         value: item.name
     }));
-
 
     const countryCustomerOption = countryData.map((item) => ({
         id: item.id,
@@ -138,13 +143,11 @@ export default function OWTView({ route }) {
         value: item.name
     }));
 
-
     const countryIntermediaryOption = countryData.map((item) => ({
         id: item.id,
         label: item.name,
         value: item.name
     }));
-
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
@@ -163,210 +166,218 @@ export default function OWTView({ route }) {
                     </TouchableOpacity>
                     <Text style={TextStyle(theme).title}>Outgoing Wire Transfer </Text>
                 </View>
-                <View style={styles.spaceVerticalSmall}></View>
-                <Formik
-                    initialValues={{
-                        debitAccount: '',
-                        bankSwiftCode: '',
-                        bankName: '',
-                        bankAddress: '',
-                        bankLocation: '',
-                        bankCountry: '',
-                        bankCountryId: '',
-                        bankARSCode: '',
-                        customerName: '',
-                        customerAddressOne: '',
-                        customerAddressTwo: '',
-                        customerCity: '',
-                        customerState: '',
-                        customerCountry: '',
-                        customerCountryId: '',
-                        accIBAN: '',
-                        refMessage: '',
-                        isIntermediarybank: false,
-                        intermediarybankSwiftcode: '',
-                        intermediarybankName: '',
-                        intermediarybankAddress: '',
-                        intermediarybankLocation: '',
-                        intermediarybankCountry: '',
-                        intermediarybankCountryId: '',
-                        intermediarybankARSCode: '',
-                        intermediarybankAccIBAN: '',
-                        description: '',
-                        support_doc: '',
-                        amount: '',
-                        currency: '',
+            </View>
 
+            <View style={styles.spaceVerticalSmall}></View>
+            <Formik
+                initialValues={{
+                    debitAccount: '',
+                    bankSwiftCode: '',
+                    bankName: '',
+                    bankAddress: '',
+                    bankLocation: '',
+                    bankCountry: '',
+                    bankCountryId: '',
+                    bankARSCode: '',
+                    customerName: '',
+                    customerAddressOne: '',
+                    customerAddressTwo: '',
+                    customerCity: '',
+                    customerState: '',
+                    customerCountry: '',
+                    customerCountryId: '',
+                    accIBAN: '',
+                    refMessage: '',
+                    isIntermediarybank: false,
+                    intermediarybankSwiftcode: '',
+                    intermediarybankName: '',
+                    intermediarybankAddress: '',
+                    intermediarybankLocation: '',
+                    intermediarybankCountry: '',
+                    intermediarybankCountryId: '',
+                    intermediarybankARSCode: '',
+                    intermediarybankAccIBAN: '',
+                    description: '',
+                    support_doc: '',
+                    amount: '',
+                    currency: '',
+                    otp: ''
 
-                    }}
+                }}
 
+                validationSchema={OWTValidationSchema}
+                onSubmit={(values, { resetForm }) => {
+                    console.log("Submitting with values:", values);
 
-                    validationSchema={OWTValidationSchema}
-                    onSubmit={(values, { resetForm }) => {
-                        console.log("Submitting with values:", values);
+                    // Force conversion of isIntermediarybank to "Yes" or "No"
+                    const formattedValues = {
+                        ...values,
+                        isIntermediarybank: values.isIntermediarybank ? "Yes" : "No", // Convert before submission
+                    };
 
-                        // Force conversion of isIntermediarybank to "Yes" or "No"
-                        const formattedValues = {
-                            ...values,
-                            isIntermediarybank: values.isIntermediarybank ? "Yes" : "No", // Convert before submission
-                        };
+                    // If "No", remove intermediary bank fields
+                    if (formattedValues.isIntermediarybank === "No") {
+                        [
+                            "intermediarybankSwiftcode",
+                            "intermediarybankName",
+                            "intermediarybankAddress",
+                            "intermediarybankLocation",
+                            "intermediarybankCountry",
+                            "intermediarybankCountryId",
+                            "intermediarybankARSCode",
+                            "intermediarybankAccIBAN"
+                        ].forEach(field => delete formattedValues[field]);
+                    }
 
-                        // If "No", remove intermediary bank fields
-                        if (formattedValues.isIntermediarybank === "No") {
-                            [
-                                "intermediarybankSwiftcode",
-                                "intermediarybankName",
-                                "intermediarybankAddress",
-                                "intermediarybankLocation",
-                                "intermediarybankCountry",
-                                "intermediarybankCountryId",
-                                "intermediarybankARSCode",
-                                "intermediarybankAccIBAN"
-                            ].forEach(field => delete formattedValues[field]);
-                        }
+                    console.log("Final Payload for API:", formattedValues);
 
-                        console.log("Final Payload for API:", formattedValues);
-
-                        handleOWtRequest(formattedValues, resetForm, setIsLoading, navigation, toastRef);
-                    }}>
+                    handleOWtRequest(formattedValues, resetForm, setIsLoading, navigation, toastRef);
+                }}>
                 {({ handleChange, handleBlur, handleSubmit, resetForm, values, errors, touched, setFieldValue }) => {
 
                     const toggleCheckbox = () => {
 
                         setFieldValue('isIntermediarybank', !values.isIntermediarybank);
 
-
                     };
                     return (
+                        <KeyboardAvoidingView
+                            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                            style={{ flex: 1 }}
+                            keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
 
-                        <ScrollView showsVerticalScrollIndicator={false}>
+                        >
 
-                            <View style={{ justifyContent: 'center', alignItems: 'flex-start' }}>
-                                {console.log("Formik Errors:", errors)}
-                                <Text style={TextStyle(theme).editProfileText}>Select Debit Account</Text>
-                                <TouchableOpacity
-                                    style={styles.dropdown(theme)}
-                                    onPress={() => {
-                                        if (accData.length) {
-                                            setFieldToUpdate('debitAccount');
-                                            setIsDropdownVisible(true);
-                                        }
-                                    }}
-                                >
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-                                        <View style={{ flexDirection: 'column' }}>
-                                            <Text style={TextStyle(theme).editProfileText}>Debit From</Text>
-                                            <Text style={TextStyle(theme).dropdownText}>{values.debitAccount || 'No Account'}</Text>
+                            <ScrollView
+
+                                showsVerticalScrollIndicator={false}
+                                keyboardShouldPersistTaps="handled"
+                                contentContainerStyle={{ paddingBottom: 50, paddingHorizontal: 20 }}
+                            >
+                                <View style={{ justifyContent: 'center', alignItems: 'flex-start' }}>
+                                    {console.log("Formik Errors:", errors)}
+                                    <Text style={TextStyle(theme).editProfileText}>Select Debit Account</Text>
+                                    <TouchableOpacity
+                                        style={styles.dropdown(theme)}
+                                        onPress={() => {
+                                            if (accData.length) {
+                                                setFieldToUpdate('debitAccount');
+                                                setIsDropdownVisible(true);
+                                            }
+                                        }}
+                                    >
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                                            <View style={{ flexDirection: 'column' }}>
+                                                <Text style={TextStyle(theme).editProfileText}>Debit From</Text>
+                                                <Text style={TextStyle(theme).dropdownText}>{values.debitAccount || 'No Account'}</Text>
+                                            </View>
+                                            <DropdownIcon />
                                         </View>
-                                        <DropdownIcon />
-                                    </View>
-                                </TouchableOpacity>
-                                {touched.debitAccount && errors.debitAccount && (
-                                    <Text style={TextStyle(theme).error}>{errors.debitAccount}</Text>
-                                )}
-                            </View>
-                            <View style={styles.sideMenuRowStyle}>
-                                <View style={styles.spaceVerticalSmall} />
-                                <View>
-                                    <Text style={TextStyle(theme).SideHeadingText}>Beneficiary Bank</Text>
+                                    </TouchableOpacity>
+                                    {touched.debitAccount && errors.debitAccount && (
+                                        <Text style={TextStyle(theme).error}>{errors.debitAccount}</Text>
+                                    )}
                                 </View>
-                            </View>
+                                <View style={styles.sideMenuRowStyle}>
+                                    <View style={styles.spaceVerticalSmall} />
+                                    <View>
+                                        <Text style={TextStyle(theme).SideHeadingText}>Beneficiary Bank</Text>
+                                    </View>
+                                </View>
 
-                            <View style={isLightTheme ? styles.hrLight : styles.hrDark} />
-                            <Text style={TextStyle(theme).editProfileText}>Swift/BIC</Text>
-                            <TextInput
-                                style={TextStyle(theme).input}
-                                onChangeText={handleChange('bankSwiftCode')}
-                                onBlur={handleBlur('bankSwiftCode')}
-                                value={values.bankSwiftCode}
-                                selectionColor="#1d1d1d" />
-                            {touched.bankSwiftCode && errors.bankSwiftCode && (
-                                <Text style={TextStyle(theme).error}>{errors.bankSwiftCode}</Text>
-                            )}
+                                <View style={isLightTheme ? styles.hrLight : styles.hrDark} />
+                                <Text style={TextStyle(theme).editProfileText}>Swift/BIC</Text>
+                                <TextInput
+                                    style={TextStyle(theme).input}
+                                    onChangeText={handleChange('bankSwiftCode')}
+                                    onBlur={handleBlur('bankSwiftCode')}
+                                    value={values.bankSwiftCode}
+                                    selectionColor="#1d1d1d" />
+                                {touched.bankSwiftCode && errors.bankSwiftCode && (
+                                    <Text style={TextStyle(theme).error}>{errors.bankSwiftCode}</Text>
+                                )}
 
-                            <Text style={TextStyle(theme).editProfileText}>Name</Text>
-                            <TextInput
-                                style={TextStyle(theme).input}
-                                onChangeText={handleChange('bankName')}
-                                onBlur={handleBlur('bankName')}
-                                value={values.bankName}
-                                selectionColor="#1d1d1d" />
-                            {touched.bankName && errors.bankName && (
-                                <Text style={TextStyle(theme).error}>{errors.bankName}</Text>
-                            )}
+                                <Text style={TextStyle(theme).editProfileText}>Name</Text>
+                                <TextInput
+                                    style={TextStyle(theme).input}
+                                    onChangeText={handleChange('bankName')}
+                                    onBlur={handleBlur('bankName')}
+                                    value={values.bankName}
+                                    selectionColor="#1d1d1d" />
+                                {touched.bankName && errors.bankName && (
+                                    <Text style={TextStyle(theme).error}>{errors.bankName}</Text>
+                                )}
 
-                            <Text style={TextStyle(theme).editProfileText}>Location</Text>
-                            <TextInput
-                                style={TextStyle(theme).input}
-                                onChangeText={handleChange('bankLocation')}
-                                onBlur={handleBlur('bankLocation')}
-                                value={values.bankLocation}
-                                selectionColor="#1d1d1d" />
-                            {touched.bankLocation && errors.bankLocation && (
-                                <Text style={TextStyle(theme).error}>{errors.bankLocation}</Text>
-                            )}
+                                <Text style={TextStyle(theme).editProfileText}>Location</Text>
+                                <TextInput
+                                    style={TextStyle(theme).input}
+                                    onChangeText={handleChange('bankLocation')}
+                                    onBlur={handleBlur('bankLocation')}
+                                    value={values.bankLocation}
+                                    selectionColor="#1d1d1d" />
+                                {touched.bankLocation && errors.bankLocation && (
+                                    <Text style={TextStyle(theme).error}>{errors.bankLocation}</Text>
+                                )}
 
-                            <Text style={TextStyle(theme).editProfileText}>Country</Text>
-                            <TouchableOpacity
-                                style={styles.dropdownCountry(theme)}
-                                onPress={handleBankCountryDropdownToggle}
-                            >
-                                <Text style={TextStyle(theme).dropdownText}>
-                                    {values.bankCountry || "Select Country"}
-                                </Text>
-                            </TouchableOpacity>
-                            {touched.bankCountry && errors.bankCountry && (
-                                <Text style={TextStyle(theme).error}>{errors.bankCountry}</Text>
-                            )}
-
-                            <Modal
-                                visible={isBankCountryDropdownVisible}
-                                transparent
-                                animationType="fade"
-                            >
+                                <Text style={TextStyle(theme).editProfileText}>Country</Text>
                                 <TouchableOpacity
-                                    style={styles.modalOverlay}
+                                    style={styles.dropdownCountry(theme)}
                                     onPress={handleBankCountryDropdownToggle}
                                 >
-                                    <View style={styles.modalContent}>
-                                        <FlatList
-                                            data={countryBankOption}
-                                            keyExtractor={(item) => item.id.toString()}
-                                            renderItem={({ item }) => (
-                                                <TouchableOpacity
-                                                    style={styles.modalItem}
-                                                    onPress={() => {
-                                                        setFieldValue("bankCountry", item.label);
-                                                        setFieldValue("bankCountryId", item.id);
-
-
-                                                        handleBankCountryDropdownToggle();
-                                                    }}
-                                                >
-                                                    <Text style={styles.modalText}>{item.label}</Text>
-                                                </TouchableOpacity>
-                                            )}
-                                        />
-
-
-                                    </View>
+                                    <Text style={TextStyle(theme).dropdownText}>
+                                        {values.bankCountry || "Select Country"}
+                                    </Text>
                                 </TouchableOpacity>
-                            </Modal>
-                            <View style={styles.spaceVerticalVerySmall} />
+                                {touched.bankCountry && errors.bankCountry && (
+                                    <Text style={TextStyle(theme).error}>{errors.bankCountry}</Text>
+                                )}
 
-                            <Text style={TextStyle(theme).editProfileText}>ABA/RTN/Sort code</Text>
-                            <TextInput
-                                style={TextStyle(theme).input}
-                                onChangeText={handleChange('bankARSCode')}
-                                onBlur={handleBlur('bankARSCode')}
-                                value={values.bankARSCode}
-                                selectionColor="#1d1d1d" />
-                            {/* {touched.intermediarybankARSCode && errors.intermediarybankARSCode && (
+                                <Modal
+                                    visible={isBankCountryDropdownVisible}
+                                    transparent
+                                    animationType="fade"
+                                >
+                                    <TouchableOpacity
+                                        style={styles.modalOverlay}
+                                        onPress={handleBankCountryDropdownToggle}
+                                    >
+                                        <View style={styles.modalContent}>
+                                            <FlatList
+                                                data={countryBankOption}
+                                                keyExtractor={(item) => item.id.toString()}
+                                                renderItem={({ item }) => (
+                                                    <TouchableOpacity
+                                                        style={styles.modalItem}
+                                                        onPress={() => {
+                                                            setFieldValue("bankCountry", item.label);
+                                                            setFieldValue("bankCountryId", item.id);
+
+                                                            handleBankCountryDropdownToggle();
+                                                        }}
+                                                    >
+                                                        <Text style={styles.modalText}>{item.label}</Text>
+                                                    </TouchableOpacity>
+                                                )}
+                                            />
+
+                                        </View>
+                                    </TouchableOpacity>
+                                </Modal>
+                                <View style={styles.spaceVerticalVerySmall} />
+
+                                <Text style={TextStyle(theme).editProfileText}>ABA/RTN/Sort code</Text>
+                                <TextInput
+                                    style={TextStyle(theme).input}
+                                    onChangeText={handleChange('bankARSCode')}
+                                    onBlur={handleBlur('bankARSCode')}
+                                    value={values.bankARSCode}
+                                    selectionColor="#1d1d1d" />
+
+                                {/* {touched.intermediarybankARSCode && errors.intermediarybankARSCode && (
                                     <Text style={TextStyle(theme).error}>{errors.intermediarybankARSCode}</Text>
                                 )} */}
 
-
-                            {/* <Text style={TextStyle(theme).editProfileText}>Acc#/IBAN</Text>
+                                {/* <Text style={TextStyle(theme).editProfileText}>Acc#/IBAN</Text>
                                 <TextInput
                                     style={TextStyle(theme).input}
                                     onChangeText={handleChange('bankAccIBAN')}
@@ -377,495 +388,547 @@ export default function OWTView({ route }) {
                                     <Text style={TextStyle(theme).error}>{errors.bankAccIBAN}</Text>
                                 )} */}
 
+                                <Text style={TextStyle(theme).editProfileText}>Address</Text>
+                                <TextInput
+                                    style={[TextStyle(theme).input, { minHeight: 80, maxHeight: 150, textAlignVertical: 'top' }]}
+                                    onChangeText={handleChange('bankAddress')}
+                                    onBlur={handleBlur('bankAddress')}
+                                    value={values.bankAddress}
+                                    multiline={true}
+                                    numberOfLines={5}
+                                    selectionColor="#ffdd55"
+                                />
+                                {touched.bankAddress && errors.bankAddress && (
+                                    <Text style={TextStyle(theme).error}>{errors.bankAddress}</Text>
+                                )}
 
-
-                            <Text style={TextStyle(theme).editProfileText}>Address</Text>
-                            <TextInput
-                                style={[TextStyle(theme).input, { minHeight: 80, maxHeight: 150, textAlignVertical: 'top' }]}
-                                onChangeText={handleChange('bankAddress')}
-                                onBlur={handleBlur('bankAddress')}
-                                value={values.bankAddress}
-                                multiline={true}
-                                numberOfLines={5}
-                                selectionColor="#ffdd55"
-                            />
-                            {touched.bankAddress && errors.bankAddress && (
-                                <Text style={TextStyle(theme).error}>{errors.bankAddress}</Text>
-                            )}
-
-                            <View style={styles.sideMenuRowStyle}>
-                                <View style={styles.spaceVerticalSmall} />
-                                <View>
-                                    <Text style={TextStyle(theme).SideHeadingText}>Beneficiary Customer</Text>
+                                <View style={styles.sideMenuRowStyle}>
+                                    <View style={styles.spaceVerticalSmall} />
+                                    <View>
+                                        <Text style={TextStyle(theme).SideHeadingText}>Beneficiary Customer</Text>
+                                    </View>
                                 </View>
-                            </View>
 
-                            <View style={isLightTheme ? styles.hrLight : styles.hrDark} />
-                            <Text style={TextStyle(theme).editProfileText}>Name</Text>
-                            <TextInput
-                                style={TextStyle(theme).input}
-                                onChangeText={handleChange('customerName')}
-                                onBlur={handleBlur('customerName')}
-                                value={values.customerName}
-                                selectionColor="#1d1d1d" />
-                            {touched.customerName && errors.customerName && (
-                                <Text style={TextStyle(theme).error}>{errors.customerName}</Text>
-                            )}
+                                <View style={isLightTheme ? styles.hrLight : styles.hrDark} />
+                                <Text style={TextStyle(theme).editProfileText}>Name</Text>
+                                <TextInput
+                                    style={TextStyle(theme).input}
+                                    onChangeText={handleChange('customerName')}
+                                    onBlur={handleBlur('customerName')}
+                                    value={values.customerName}
+                                    selectionColor="#1d1d1d" />
+                                {touched.customerName && errors.customerName && (
+                                    <Text style={TextStyle(theme).error}>{errors.customerName}</Text>
+                                )}
 
-                            <Text style={TextStyle(theme).editProfileText}>Address Line 1</Text>
-                            <TextInput
-                                style={TextStyle(theme).input}
-                                onChangeText={handleChange('customerAddressOne')}
-                                onBlur={handleBlur('customerAddressOne')}
-                                value={values.customerAddressOne}
-                                selectionColor="#1d1d1d" />
-                            {touched.customerAddressOne && errors.customerAddressOne && (
-                                <Text style={TextStyle(theme).error}>{errors.customerAddressOne}</Text>
-                            )}
+                                <Text style={TextStyle(theme).editProfileText}>Address Line 1</Text>
+                                <TextInput
+                                    style={TextStyle(theme).input}
+                                    onChangeText={handleChange('customerAddressOne')}
+                                    onBlur={handleBlur('customerAddressOne')}
+                                    value={values.customerAddressOne}
+                                    selectionColor="#1d1d1d" />
+                                {touched.customerAddressOne && errors.customerAddressOne && (
+                                    <Text style={TextStyle(theme).error}>{errors.customerAddressOne}</Text>
+                                )}
 
-                            <Text style={TextStyle(theme).editProfileText}>Address Line 2</Text>
-                            <TextInput
-                                style={TextStyle(theme).input}
-                                onChangeText={handleChange('customerAddressTwo')}
-                                onBlur={handleBlur('customerAddressTwo')}
-                                value={values.customerAddressTwo}
-                                selectionColor="#1d1d1d"
-                            />
+                                <Text style={TextStyle(theme).editProfileText}>Address Line 2</Text>
+                                <TextInput
+                                    style={TextStyle(theme).input}
+                                    onChangeText={handleChange('customerAddressTwo')}
+                                    onBlur={handleBlur('customerAddressTwo')}
+                                    value={values.customerAddressTwo}
+                                    selectionColor="#1d1d1d"
+                                />
 
+                                <Text style={TextStyle(theme).editProfileText}>City</Text>
+                                <TextInput
+                                    style={TextStyle(theme).input}
+                                    onChangeText={handleChange('customerCity')}
+                                    onBlur={handleBlur('customerCity')}
+                                    value={values.customerCity}
+                                    selectionColor="#1d1d1d" />
+                                {touched.customerCity && errors.customerCity && (
+                                    <Text style={TextStyle(theme).error}>{errors.customerCity}</Text>
+                                )}
 
-                            <Text style={TextStyle(theme).editProfileText}>City</Text>
-                            <TextInput
-                                style={TextStyle(theme).input}
-                                onChangeText={handleChange('customerCity')}
-                                onBlur={handleBlur('customerCity')}
-                                value={values.customerCity}
-                                selectionColor="#1d1d1d" />
-                            {touched.customerCity && errors.customerCity && (
-                                <Text style={TextStyle(theme).error}>{errors.customerCity}</Text>
-                            )}
+                                <Text style={TextStyle(theme).editProfileText}>State/Province/Region</Text>
+                                <TextInput
+                                    style={TextStyle(theme).input}
+                                    onChangeText={handleChange('customerState')}
+                                    onBlur={handleBlur('customerState')}
+                                    value={values.customerState}
+                                    selectionColor="#1d1d1d" />
+                                {touched.customerState && errors.customerState && (
+                                    <Text style={TextStyle(theme).error}>{errors.customerState}</Text>
+                                )}
 
-                            <Text style={TextStyle(theme).editProfileText}>State/Province/Region</Text>
-                            <TextInput
-                                style={TextStyle(theme).input}
-                                onChangeText={handleChange('customerState')}
-                                onBlur={handleBlur('customerState')}
-                                value={values.customerState}
-                                selectionColor="#1d1d1d" />
-                            {touched.customerState && errors.customerState && (
-                                <Text style={TextStyle(theme).error}>{errors.customerState}</Text>
-                            )}
-
-                            <Text style={TextStyle(theme).editProfileText}>Country</Text>
-                            <TouchableOpacity
-                                style={styles.dropdownCountry(theme)}
-                                onPress={handleCustomerCountryDropdownToggle}
-                            >
-                                <Text style={TextStyle(theme).dropdownText}>
-                                    {values.customerCountry || "Select Country"}
-                                </Text>
-                            </TouchableOpacity>
-                            {touched.customerCountry && errors.customerCountry && (
-                                <Text style={TextStyle(theme).error}>{errors.customerCountry}</Text>
-                            )}
-
-                            <Modal
-                                visible={isCustomerCountryDropdownVisible}
-                                transparent
-                                animationType="fade"
-                            >
+                                <Text style={TextStyle(theme).editProfileText}>Country</Text>
                                 <TouchableOpacity
-                                    style={styles.modalOverlay}
+                                    style={styles.dropdownCountry(theme)}
                                     onPress={handleCustomerCountryDropdownToggle}
                                 >
-                                    <View style={styles.modalContent}>
-                                        <FlatList
-                                            data={countryCustomerOption}
-                                            keyExtractor={(item) => item.id.toString()}
-                                            renderItem={({ item }) => (
-                                                <TouchableOpacity
-                                                    style={styles.modalItem}
-                                                    onPress={() => {
-                                                        setFieldValue("customerCountry", item.label);
-                                                        setFieldValue("customerCountryId", item.id);
-
-                                                        handleCustomerCountryDropdownToggle();
-                                                    }}
-                                                >
-                                                    <Text style={styles.modalText}>{item.label}</Text>
-                                                </TouchableOpacity>
-                                            )}
-                                        />
-
-
-                                    </View>
+                                    <Text style={TextStyle(theme).dropdownText}>
+                                        {values.customerCountry || "Select Country"}
+                                    </Text>
                                 </TouchableOpacity>
-                            </Modal>
+                                {touched.customerCountry && errors.customerCountry && (
+                                    <Text style={TextStyle(theme).error}>{errors.customerCountry}</Text>
+                                )}
 
-                            <View style={styles.spaceVerticalVerySmall} />
-                            <Text style={TextStyle(theme).editProfileText}>Acc#/IBAN</Text>
-                            <TextInput
-                                style={TextStyle(theme).input}
-                                onChangeText={handleChange('accIBAN')}
-                                onBlur={handleBlur('accIBAN')}
-                                value={values.accIBAN}
-                                selectionColor="#1d1d1d" />
-                            {touched.accIBAN && errors.accIBAN && (
-                                <Text style={TextStyle(theme).error}>{errors.accIBAN}</Text>
-                            )}
-
-
-                            <View style={styles.sideMenuRowStyle}>
-                                <View style={styles.spaceVerticalSmall} />
-                                <View>
-                                    <Text style={TextStyle(theme).SideHeadingText}>Additional Information</Text>
-                                </View>
-                            </View>
-
-                            <View style={isLightTheme ? styles.hrLight : styles.hrDark} />
-                            <Text style={TextStyle(theme).editProfileText}>Ref message</Text>
-                            <TextInput
-                                style={TextStyle(theme).input}
-                                onChangeText={handleChange('refMessage')}
-                                onBlur={handleBlur('refMessage')}
-                                value={values.refMessage}
-                                selectionColor="#1d1d1d" />
-                            {touched.refMessage && errors.refMessage && (
-                                <Text style={TextStyle(theme).error}>{errors.refMessage}</Text>
-                            )}
-
-                            <View style={styles.check}>
-                                <TouchableOpacity
-                                    onPress={() => toggleCheckbox()
-
-                                    }
+                                <Modal
+                                    visible={isCustomerCountryDropdownVisible}
+                                    transparent
+                                    animationType="fade"
                                 >
-                                    {values.isIntermediarybank ? (isLightTheme ? <CheckIcon /> : <DarkCheckIcon />) : <UncheckIcon />}
-                                </TouchableOpacity>
-                                <View style={styles.space} />
-
-                                <Text style={TextStyle(theme).checkBoxText}>Intermediary Bank</Text>
-                            </View>
-                            <View style={styles.spaceVerticalSmall} />
-
-                            {values.isIntermediarybank && (
-                                <>
-                                    <Text style={TextStyle(theme).editProfileText}>SWIFT/BIC</Text>
-                                    <TextInput
-                                        style={TextStyle(theme).input}
-                                        onChangeText={handleChange('intermediarybankSwiftcode')}
-                                        onBlur={handleBlur('intermediarybankSwiftcode')}
-                                        value={values.intermediarybankSwiftcode}
-                                        selectionColor="#1d1d1d" />
-                                    {touched.intermediarybankSwiftcode && errors.intermediarybankSwiftcode && (
-                                        <Text style={TextStyle(theme).error}>{errors.intermediarybankSwiftcode}</Text>
-                                    )}
-
-                                    <Text style={TextStyle(theme).editProfileText}>Name</Text>
-                                    <TextInput
-                                        style={TextStyle(theme).input}
-                                        onChangeText={handleChange('intermediarybankName')}
-                                        onBlur={handleBlur('intermediarybankName')}
-                                        value={values.intermediarybankName}
-                                        selectionColor="#1d1d1d" />
-                                    {touched.intermediarybankName && errors.intermediarybankName && (
-                                        <Text style={TextStyle(theme).error}>{errors.intermediarybankName}</Text>
-                                    )}
-
-                                    <Text style={TextStyle(theme).editProfileText}>Location</Text>
-                                    <TextInput
-                                        style={TextStyle(theme).input}
-                                        onChangeText={handleChange('intermediarybankLocation')}
-                                        onBlur={handleBlur('intermediarybankLocation')}
-                                        value={values.intermediarybankLocation}
-                                        selectionColor="#1d1d1d" />
-                                    {touched.intermediarybankLocation && errors.intermediarybankLocation && (
-                                        <Text style={TextStyle(theme).error}>{errors.intermediarybankLocation}</Text>
-                                    )}
-
-                                    <Text style={TextStyle(theme).editProfileText}>Country</Text>
                                     <TouchableOpacity
-                                        style={styles.dropdownCountry(theme)}
-                                        onPress={handleIntermediarybankCountryDropdownToggle}
+                                        style={styles.modalOverlay}
+                                        onPress={handleCustomerCountryDropdownToggle}
                                     >
-                                        <Text style={TextStyle(theme).dropdownText}>
-                                            {values.intermediarybankCountry || "Select Country"}
-                                        </Text>
-                                    </TouchableOpacity>
-                                    {touched.intermediarybankCountry && errors.intermediarybankCountry && (
-                                        <Text style={TextStyle(theme).error}>{errors.intermediarybankCountry}</Text>
-                                    )}
+                                        <View style={styles.modalContent}>
+                                            <FlatList
+                                                data={countryCustomerOption}
+                                                keyExtractor={(item) => item.id.toString()}
+                                                renderItem={({ item }) => (
+                                                    <TouchableOpacity
+                                                        style={styles.modalItem}
+                                                        onPress={() => {
+                                                            setFieldValue("customerCountry", item.label);
+                                                            setFieldValue("customerCountryId", item.id);
 
-                                    <Modal
-                                        visible={isIntermediarybankCountryDropdownVisible}
-                                        transparent
-                                        animationType="fade"
+                                                            handleCustomerCountryDropdownToggle();
+                                                        }}
+                                                    >
+                                                        <Text style={styles.modalText}>{item.label}</Text>
+                                                    </TouchableOpacity>
+                                                )}
+                                            />
+
+                                        </View>
+                                    </TouchableOpacity>
+                                </Modal>
+
+                                <View style={styles.spaceVerticalVerySmall} />
+                                <Text style={TextStyle(theme).editProfileText}>Acc#/IBAN</Text>
+                                <TextInput
+                                    style={TextStyle(theme).input}
+                                    onChangeText={handleChange('accIBAN')}
+                                    onBlur={handleBlur('accIBAN')}
+                                    value={values.accIBAN}
+                                    selectionColor="#1d1d1d" />
+                                {touched.accIBAN && errors.accIBAN && (
+                                    <Text style={TextStyle(theme).error}>{errors.accIBAN}</Text>
+                                )}
+
+                                <View style={styles.sideMenuRowStyle}>
+                                    <View style={styles.spaceVerticalSmall} />
+                                    <View>
+                                        <Text style={TextStyle(theme).SideHeadingText}>Additional Information</Text>
+                                    </View>
+                                </View>
+
+                                <View style={isLightTheme ? styles.hrLight : styles.hrDark} />
+                                <Text style={TextStyle(theme).editProfileText}>Ref message</Text>
+                                <TextInput
+                                    style={TextStyle(theme).input}
+                                    onChangeText={handleChange('refMessage')}
+                                    onBlur={handleBlur('refMessage')}
+                                    value={values.refMessage}
+                                    selectionColor="#1d1d1d" />
+                                {touched.refMessage && errors.refMessage && (
+                                    <Text style={TextStyle(theme).error}>{errors.refMessage}</Text>
+                                )}
+
+                                <View style={styles.check}>
+                                    <TouchableOpacity
+                                        onPress={() => toggleCheckbox()
+
+                                        }
                                     >
+                                        {values.isIntermediarybank ? (isLightTheme ? <CheckIcon /> : <DarkCheckIcon />) : <UncheckIcon />}
+                                    </TouchableOpacity>
+                                    <View style={styles.space} />
+
+                                    <Text style={TextStyle(theme).checkBoxText}>Intermediary Bank</Text>
+                                </View>
+                                <View style={styles.spaceVerticalSmall} />
+
+                                {values.isIntermediarybank && (
+                                    <>
+                                        <Text style={TextStyle(theme).editProfileText}>SWIFT/BIC</Text>
+                                        <TextInput
+                                            style={TextStyle(theme).input}
+                                            onChangeText={handleChange('intermediarybankSwiftcode')}
+                                            onBlur={handleBlur('intermediarybankSwiftcode')}
+                                            value={values.intermediarybankSwiftcode}
+                                            selectionColor="#1d1d1d" />
+                                        {touched.intermediarybankSwiftcode && errors.intermediarybankSwiftcode && (
+                                            <Text style={TextStyle(theme).error}>{errors.intermediarybankSwiftcode}</Text>
+                                        )}
+
+                                        <Text style={TextStyle(theme).editProfileText}>Name</Text>
+                                        <TextInput
+                                            style={TextStyle(theme).input}
+                                            onChangeText={handleChange('intermediarybankName')}
+                                            onBlur={handleBlur('intermediarybankName')}
+                                            value={values.intermediarybankName}
+                                            selectionColor="#1d1d1d" />
+                                        {touched.intermediarybankName && errors.intermediarybankName && (
+                                            <Text style={TextStyle(theme).error}>{errors.intermediarybankName}</Text>
+                                        )}
+
+                                        <Text style={TextStyle(theme).editProfileText}>Location</Text>
+                                        <TextInput
+                                            style={TextStyle(theme).input}
+                                            onChangeText={handleChange('intermediarybankLocation')}
+                                            onBlur={handleBlur('intermediarybankLocation')}
+                                            value={values.intermediarybankLocation}
+                                            selectionColor="#1d1d1d" />
+                                        {touched.intermediarybankLocation && errors.intermediarybankLocation && (
+                                            <Text style={TextStyle(theme).error}>{errors.intermediarybankLocation}</Text>
+                                        )}
+
+                                        <Text style={TextStyle(theme).editProfileText}>Country</Text>
                                         <TouchableOpacity
-                                            style={styles.modalOverlay}
+                                            style={styles.dropdownCountry(theme)}
                                             onPress={handleIntermediarybankCountryDropdownToggle}
                                         >
-                                            <View style={styles.modalContent}>
-                                                <FlatList
-                                                    data={countryIntermediaryOption}
-                                                    keyExtractor={(item) => item.id.toString()}
-                                                    renderItem={({ item }) => (
-                                                        <TouchableOpacity
-                                                            style={styles.modalItem}
-                                                            onPress={() => {
-                                                                setFieldValue("intermediarybankCountry", item.label);
-                                                                setFieldValue("intermediarybankCountryId", item.id);
-
-
-                                                                handleIntermediarybankCountryDropdownToggle();
-                                                            }}
-                                                        >
-                                                            <Text style={styles.modalText}>{item.label}</Text>
-                                                        </TouchableOpacity>
-                                                    )}
-                                                />
-
-
-                                            </View>
+                                            <Text style={TextStyle(theme).dropdownText}>
+                                                {values.intermediarybankCountry || "Select Country"}
+                                            </Text>
                                         </TouchableOpacity>
-                                    </Modal>
-                                    <Text style={TextStyle(theme).editProfileText}>ABA/RTN/Sort code</Text>
-                                    <TextInput
-                                        style={TextStyle(theme).input}
-                                        onChangeText={handleChange('intermediarybankARSCode')}
-                                        onBlur={handleBlur('intermediarybankARSCode')}
-                                        value={values.intermediarybankARSCode}
-                                        selectionColor="#1d1d1d" />
-                                    {/* {touched.intermediarybankARSCode && errors.intermediarybankARSCode && (
+                                        {touched.intermediarybankCountry && errors.intermediarybankCountry && (
+                                            <Text style={TextStyle(theme).error}>{errors.intermediarybankCountry}</Text>
+                                        )}
+
+                                        <Modal
+                                            visible={isIntermediarybankCountryDropdownVisible}
+                                            transparent
+                                            animationType="fade"
+                                        >
+                                            <TouchableOpacity
+                                                style={styles.modalOverlay}
+                                                onPress={handleIntermediarybankCountryDropdownToggle}
+                                            >
+                                                <View style={styles.modalContent}>
+                                                    <FlatList
+                                                        data={countryIntermediaryOption}
+                                                        keyExtractor={(item) => item.id.toString()}
+                                                        renderItem={({ item }) => (
+                                                            <TouchableOpacity
+                                                                style={styles.modalItem}
+                                                                onPress={() => {
+                                                                    setFieldValue("intermediarybankCountry", item.label);
+                                                                    setFieldValue("intermediarybankCountryId", item.id);
+
+                                                                    handleIntermediarybankCountryDropdownToggle();
+                                                                }}
+                                                            >
+                                                                <Text style={styles.modalText}>{item.label}</Text>
+                                                            </TouchableOpacity>
+                                                        )}
+                                                    />
+
+                                                </View>
+                                            </TouchableOpacity>
+                                        </Modal>
+                                        <Text style={TextStyle(theme).editProfileText}>ABA/RTN/Sort code</Text>
+                                        <TextInput
+                                            style={TextStyle(theme).input}
+                                            onChangeText={handleChange('intermediarybankARSCode')}
+                                            onBlur={handleBlur('intermediarybankARSCode')}
+                                            value={values.intermediarybankARSCode}
+                                            selectionColor="#1d1d1d" />
+                                        {/* {touched.intermediarybankARSCode && errors.intermediarybankARSCode && (
                                             <Text style={TextStyle(theme).error}>{errors.intermediarybankARSCode}</Text>
                                         )} */}
 
-                                    <Text style={TextStyle(theme).editProfileText}>Acc#/IBAN</Text>
-                                    <TextInput
-                                        style={TextStyle(theme).input}
-                                        onChangeText={handleChange('intermediarybankAccIBAN')}
-                                        onBlur={handleBlur('intermediarybankAccIBAN')}
-                                        value={values.intermediarybankAccIBAN}
-                                        selectionColor="#1d1d1d" />
-                                    {touched.intermediarybankAccIBAN && errors.intermediarybankAccIBAN && (
-                                        <Text style={TextStyle(theme).error}>{errors.intermediarybankAccIBAN}</Text>
-                                    )}
+                                        <Text style={TextStyle(theme).editProfileText}>Acc#/IBAN</Text>
+                                        <TextInput
+                                            style={TextStyle(theme).input}
+                                            onChangeText={handleChange('intermediarybankAccIBAN')}
+                                            onBlur={handleBlur('intermediarybankAccIBAN')}
+                                            value={values.intermediarybankAccIBAN}
+                                            selectionColor="#1d1d1d" />
+                                        {touched.intermediarybankAccIBAN && errors.intermediarybankAccIBAN && (
+                                            <Text style={TextStyle(theme).error}>{errors.intermediarybankAccIBAN}</Text>
+                                        )}
 
-                                    <Text style={TextStyle(theme).editProfileText}>Address</Text>
-                                    <TextInput
-                                        style={[TextStyle(theme).input, { minHeight: 80, maxHeight: 150, textAlignVertical: 'top' }]}
-                                        onChangeText={handleChange('intermediarybankAddress')}
-                                        onBlur={handleBlur('intermediarybankAddress')}
-                                        value={values.intermediarybankAddress}
-                                        multiline={true}
-                                        numberOfLines={5}
-                                        selectionColor="#ffdd55"
-                                    />
-                                    {touched.intermediarybankAddress && errors.intermediarybankAddress && (
-                                        <Text style={TextStyle(theme).error}>{errors.intermediarybankAddress}</Text>
-                                    )}
-                                </>
-                            )}
-
-                            <View style={styles.sideMenuRowStyle}>
-                                <View style={styles.spaceVerticalSmall} />
-                                <View>
-                                    <Text style={TextStyle(theme).SideHeadingText}>Transfer Details</Text>
-                                </View>
-                            </View>
-
-                            <View style={isLightTheme ? styles.hrLight : styles.hrDark} />
-                            <Text style={TextStyle(theme).editProfileText}>Currency</Text>
-                            <TextInput
-                                style={TextStyle(theme).input}
-                                onChangeText={handleChange('currency')}
-                                onBlur={handleBlur('currency')}
-                                value={values.currency}
-                                selectionColor="#1d1d1d" />
-                            {touched.currency && errors.currency && (
-                                <Text style={TextStyle(theme).error}>{errors.currency}</Text>
-                            )}
-
-                            <Text style={TextStyle(theme).editProfileText}>Amount to transfer</Text>
-                            <TextInput
-                                style={TextStyle(theme).input}
-                                keyboardType='numeric'
-                                onChangeText={(text) => {
-                                    handleChange('amount')(text);
-                                    if (text.trim() === '') return;
-
-                                    setTransactionFee(null);
-                                    setConvertedAmount(null);
-                                    setFeeError(null);
-                                    if (values.debitAccount && values.currency && text) {
-                                        fetchTransactionFeeDebouncedOWT(values.debitAccount, values.currency, text, setTransactionFee, setConvertedAmount, setFeeError);
-                                    }
-                                }}
-                                onBlur={handleBlur('amount')}
-                                value={values.amount}
-                                selectionColor="#fd5"
-                            />
-
-                            {touched.amount && errors.amount && (
-                                <Text style={TextStyle(theme).error}>{errors.amount}</Text>
-                            )}
-
-
-
-                            {values.amount !== '' && (transactionFee !== null && transactionFee !== 0 && convertedAmount !== null && convertedAmount !== 0) && (
-                                <View style={{ flexDirection: 'column' }}>
-                                    <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
-                                        Transaction Fee: {transactionFee || '0.00'} {values.currency || ''}
-                                    </Text>
-                                    <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
-                                        Converted Amount: {convertedAmount || '0.00'} {values.currency || ''}
-                                    </Text>
-                                    <View style={styles.spaceVerticalSmall}></View>
-
-                                </View>
-                            )}
-
-                            {feeError && (
-                                <Text style={[TextStyle(theme).error]}>{feeError}</Text>
-                            )}
-
-                            <Text style={TextStyle(theme).editProfileText}>Description</Text>
-                            <TextInput
-                                style={[TextStyle(theme).input, { minHeight: 80, maxHeight: 150, textAlignVertical: 'top' }]}
-                                onChangeText={handleChange('description')}
-                                onBlur={handleBlur('description')}
-                                value={values.description}
-                                multiline={true}
-                                numberOfLines={5}
-                                selectionColor="#ffdd55"
-                            />
-
-                            <Text style={TextStyle(theme).editProfileText}>Upload Supporting Documentation</Text>
-                            <View style={styles.spaceVerticalVerySmall} />
-
-                            <View style={[
-                                styles.cardContainer,
-                                { backgroundColor: isLightTheme ? '#FFFFFF' : '#1D1D1D' },
-                            ]}>
-                                <TouchableOpacity
-                                    onPress={() => {
-                                        setSelectedFieldName("support_doc");
-                                        setSheetVisible(true);
-                                    }}
-                                >
-                                    {values.support_doc ? (
-                                        <Text
-                                            style={TextStyle(theme).startText}
-                                            onPress={() => {
-                                                if (values.support_doc?.uri) {
-                                                    console.log("Opening Image Modal with URI:", values.support_doc.uri);
-                                                    openImageModal(values.support_doc.uri);
-                                                } else {
-                                                    console.error("❌ Error: Invalid file object", values.support_doc);
-                                                }
-                                            }}
-                                        >
-                                            View Document
-                                        </Text>
-                                    ) : (
-                                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                                            <UploadIcon />
-                                            <View style={styles.space}></View>
-                                            <Text style={TextStyle(theme).startText}>Upload here</Text>
-                                        </View>
-                                    )}
-                                </TouchableOpacity>
-                                <FilePickerBottomSheet
-                                    isPickingMedia={isPickingMedia}
-                                    isVisible={isSheetVisible}
-                                    onClose={() => setSheetVisible(false)}
-                                    onFileSelect={(fileUri) => {
-                                        if (!fileUri) return;
-
-                                        const fileExtension = fileUri.split(".").pop().toLowerCase();
-                                        const fileType =
-                                            fileExtension === "pdf" ? "application/pdf" : `image/${fileExtension}`;
-
-                                        const fileObject = {
-                                            uri: fileUri,
-                                            type: fileType,
-                                            name: `document_${Date.now()}.${fileExtension}`,
-                                        };
-
-                                        setFieldValue(selectedFieldName, fileObject);
-                                        setSheetVisible(false);
-                                    }}
-                                    setFieldValue={setFieldValue}
-                                    fieldName={selectedFieldName}
-                                />
-                            </View>
-                            <View style={styles.spaceVerticalSmall} />
-                            <Text style={TextStyle(theme).startText}>(Allowed file extensions: pdf, jpeg, png, csv, doc. Maximum filesize: 5 MB)</Text>
-                            <View style={styles.spaceVerticalSmall} />
-
-                            <View style={styles.rowButton}>
-                                <CancelButton
-                                    onPress={() => {
-                                        resetForm();
-                                    }}
-                                    title="Cancel" />
-                                <View style={styles.space} />
-                                <View style={styles.space} />
-
-
-                                <SubmitButton
-                                    onPress={
-
-                                        () => {
-                                            console.log('Submit button pressed!'); // ✅ Check if button press is detected
-                                            handleSubmit();
-                                            console.log('pressing!!!');
-                                        }
-
-                                    } title="Submit" />
-
-                            </View>
-
-                            <View style={styles.spaceVerticalLarge} />
-                            <View style={styles.spaceVerticalLarge} />
-
-
-
-                            <Modal visible={isDropdownVisible} transparent animationType="fade">
-                                <TouchableOpacity style={styles.modalOverlay} onPress={() => setIsDropdownVisible(false)}>
-                                    <View style={styles.modalContent}>
-                                        <FlatList
-                                            data={accDebitOptions}
-                                            keyExtractor={(item) => item.id.toString()}
-                                            renderItem={({ item }) => (
-                                                <TouchableOpacity
-                                                    style={styles.modalItem}
-                                                    onPress={() => {
-                                                        if (item.id !== '0') setFieldValue(fieldToUpdate, item.label);
-                                                        setIsDropdownVisible(false);
-                                                    }}
-                                                >
-                                                    <View style={{ flexDirection: 'column' }}>
-                                                        <Text style={styles.modalText}>{item.label}</Text>
-                                                        <View style={{ flexDirection: 'row' }}>
-                                                            <Text style={styles.modalTextSmall}>{item.initialBalance}</Text>
-                                                            <Text style={styles.modalTextSmall}>{item.currency}</Text>
-                                                        </View>
-                                                        <Text style={styles.modalTextSmall}>{item.accType}</Text>
-                                                    </View>
-                                                </TouchableOpacity>
-                                            )}
+                                        <Text style={TextStyle(theme).editProfileText}>Address</Text>
+                                        <TextInput
+                                            style={[TextStyle(theme).input, { minHeight: 80, maxHeight: 150, textAlignVertical: 'top' }]}
+                                            onChangeText={handleChange('intermediarybankAddress')}
+                                            onBlur={handleBlur('intermediarybankAddress')}
+                                            value={values.intermediarybankAddress}
+                                            multiline={true}
+                                            numberOfLines={5}
+                                            selectionColor="#ffdd55"
                                         />
+                                        {touched.intermediarybankAddress && errors.intermediarybankAddress && (
+                                            <Text style={TextStyle(theme).error}>{errors.intermediarybankAddress}</Text>
+                                        )}
+                                    </>
+                                )}
+
+                                <View style={styles.sideMenuRowStyle}>
+                                    <View style={styles.spaceVerticalSmall} />
+                                    <View>
+                                        <Text style={TextStyle(theme).SideHeadingText}>Transfer Details</Text>
                                     </View>
-                                </TouchableOpacity>
-                            </Modal>
+                                </View>
 
+                                <View style={isLightTheme ? styles.hrLight : styles.hrDark} />
+                                <Text style={TextStyle(theme).editProfileText}>Currency</Text>
+                                <TextInput
+                                    style={TextStyle(theme).input}
+                                    onChangeText={handleChange('currency')}
+                                    onBlur={handleBlur('currency')}
+                                    value={values.currency}
+                                    selectionColor="#1d1d1d" />
+                                {touched.currency && errors.currency && (
+                                    <Text style={TextStyle(theme).error}>{errors.currency}</Text>
+                                )}
 
-                        </ScrollView>
+                                <Text style={TextStyle(theme).editProfileText}>Amount to transfer</Text>
+                                <TextInput
+                                    style={TextStyle(theme).input}
+                                    keyboardType='numeric'
+                                    onChangeText={(text) => {
+                                        handleChange('amount')(text);
+                                        if (text.trim() === '') return;
+
+                                        setTransactionFee(null);
+                                        setConvertedAmount(null);
+                                        setFeeError(null);
+                                        if (values.debitAccount && values.currency && text) {
+                                            fetchTransactionFeeDebouncedOWT(values.debitAccount, values.currency, text, setTransactionFee, setConvertedAmount, setExchangeRate, setCurrencyOne, setCurrencyTwo, setFeeError);
+                                        }
+                                    }}
+                                    onBlur={handleBlur('amount')}
+                                    value={values.amount}
+                                    selectionColor="#fd5"
+                                />
+
+                                {touched.amount && errors.amount && (
+                                    <Text style={TextStyle(theme).error}>{errors.amount}</Text>
+                                )}
+
+                                {values.amount !== '' && (
+                                    <View style={{ flexDirection: 'column' }}>
+
+                                        {transactionFee !== 0 && transactionFee !== null && (
+
+                                            <View style={{ flexDirection: 'row' }}>
+                                                <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                    Transaction Fee: {transactionFee}
+                                                </Text>
+                                                <View style={{ width: 5 }} />
+                                                <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                    {currencyOne || ''}
+                                                </Text>
+                                            </View>
+                                        )}
+
+                                        {convertedAmount !== 0 && convertedAmount !== null && (
+
+                                            <View style={{ flexDirection: 'row' }}>
+                                                <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                    Converted Amount: {convertedAmount}
+                                                </Text>
+                                                <View style={{ width: 5 }} />
+                                                <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                    {currencyTwo || ''}
+                                                </Text>
+
+                                            </View>
+                                        )}
+
+                                        {exchangeRate !== 0 && exchangeRate !== null && (
+
+                                            <View style={{ flexDirection: 'row' }}>
+                                                <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                    Exchange Rate: {exchangeRate ? exchangeRate : ''}
+                                                </Text>
+                                                <View style={{ width: 5 }} />
+                                                <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                    {currencyTwo || ''}
+                                                </Text>
+
+                                            </View>)}
+
+                                        <View style={styles.spaceVerticalSmall}></View>
+
+                                    </View>
+                                )}
+
+                                {feeError && (
+                                    <Text style={[TextStyle(theme).error]}>{feeError}</Text>
+                                )}
+
+                                <Text style={TextStyle(theme).editProfileText}>Description</Text>
+                                <TextInput
+                                    style={[TextStyle(theme).input, { minHeight: 80, maxHeight: 150, textAlignVertical: 'top' }]}
+                                    onChangeText={handleChange('description')}
+                                    onBlur={handleBlur('description')}
+                                    value={values.description}
+                                    multiline={true}
+                                    numberOfLines={5}
+                                    selectionColor="#ffdd55"
+                                />
+
+                                <Text style={TextStyle(theme).editProfileText}>Upload Supporting Documentation</Text>
+                                <View style={styles.spaceVerticalVerySmall} />
+
+                                <View style={[
+                                    styles.cardContainer,
+                                    { backgroundColor: isLightTheme ? '#FFFFFF' : '#1D1D1D' },
+                                ]}>
+                                    <TouchableOpacity
+                                        onPress={() => {
+                                            setSelectedFieldName("support_doc");
+                                            setSheetVisible(true);
+                                        }}
+                                    >
+                                        {values.support_doc ? (
+                                            <Text
+                                                style={TextStyle(theme).startText}
+                                                onPress={() => {
+                                                    if (values.support_doc?.uri) {
+                                                        console.log("Opening Image Modal with URI:", values.support_doc.uri);
+                                                        openImageModal(values.support_doc.uri);
+                                                    } else {
+                                                        console.log("❌ Error: Invalid file object", values.support_doc);
+                                                    }
+                                                }}
+                                            >
+                                                View Document
+                                            </Text>
+                                        ) : (
+                                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                                <UploadIcon />
+                                                <View style={styles.space}></View>
+                                                <Text style={TextStyle(theme).startText}>Upload here</Text>
+                                            </View>
+                                        )}
+                                    </TouchableOpacity>
+                                    <FilePickerBottomSheet
+                                        isPickingMedia={isPickingMedia}
+                                        isVisible={isSheetVisible}
+                                        onClose={() => setSheetVisible(false)}
+                                        onFileSelect={(fileUri) => {
+                                            if (!fileUri) return;
+
+                                            const fileExtension = fileUri.split(".").pop().toLowerCase();
+                                            const fileType =
+                                                fileExtension === "pdf" ? "application/pdf" : `image/${fileExtension}`;
+
+                                            const fileObject = {
+                                                uri: fileUri,
+                                                type: fileType,
+                                                name: `document_${Date.now()}.${fileExtension}`,
+                                            };
+
+                                            setFieldValue(selectedFieldName, fileObject);
+                                            setSheetVisible(false);
+                                        }}
+                                        setFieldValue={setFieldValue}
+                                        fieldName={selectedFieldName}
+                                    />
+                                </View>
+                                <View style={styles.spaceVerticalSmall} />
+                                <Text style={TextStyle(theme).startText}>(Allowed file extensions: pdf, jpeg, png, csv, doc. Maximum filesize: 5 MB)</Text>
+                                <View style={styles.spaceVerticalSmall} />
+
+                                {otpField ?
+                                    <>
+                                        <SubmitButton
+                                            onPress={
+
+                                                () => {
+                                                    console.log('Submit button pressed!');
+                                                    handleSendOWT(setIsLoading, toastRef)
+                                                    console.log('pressing!!!');
+                                                }
+
+                                            } title="Send OTP" />
+                                        <View style={styles.spaceVerticalSmall}></View>
+                                        <Text style={TextStyle(theme).editProfileText}>Verification Code</Text>
+
+                                        <TextInput
+                                            style={[TextStyle(theme).input]}
+                                            onChangeText={(text) => {
+                                                const cleaned = text.replace(/[^0-9]/g, '').slice(0, 6);
+                                                handleChange('otp')(cleaned);
+                                            }}
+                                            placeholder='Enter the Code'
+                                            keyboardType='numeric'
+                                            onBlur={handleBlur('otp')}
+                                            value={values.otp}
+                                            selectionColor="#ffdd55"
+                                        />
+                                    </> : null
+                                }
+
+                                <View style={styles.rowButton}>
+                                    <CancelButton
+                                        onPress={() => {
+                                            resetForm();
+                                        }}
+                                        title="Cancel" />
+                                    <View style={styles.space} />
+                                    <View style={styles.space} />
+
+                                    <SubmitButton
+                                        onPress={
+
+                                            () => {
+                                                console.log('Submit button pressed!'); // ✅ Check if button press is detected
+                                                handleSubmit();
+                                                console.log('pressing!!!');
+                                            }
+
+                                        } title="Submit" />
+
+                                </View>
+
+                                <View style={styles.spaceVerticalLarge} />
+                                <View style={styles.spaceVerticalLarge} />
+
+                                <Modal visible={isDropdownVisible} transparent animationType="fade">
+                                    <TouchableOpacity style={styles.modalOverlay} onPress={() => setIsDropdownVisible(false)}>
+                                        <View style={styles.modalContent}>
+                                            <FlatList
+                                                data={accDebitOptions}
+                                                keyExtractor={(item) => item.id.toString()}
+                                                renderItem={({ item }) => (
+                                                    <TouchableOpacity
+                                                        style={styles.modalItem}
+                                                        onPress={() => {
+                                                            if (item.id !== '0') setFieldValue(fieldToUpdate, item.label);
+                                                            setIsDropdownVisible(false);
+                                                        }}
+                                                    >
+                                                        <View style={{ flexDirection: 'column' }}>
+                                                            <Text style={styles.modalText}>{item.label}</Text>
+                                                            <View style={{ flexDirection: 'row' }}>
+                                                                <Text style={styles.modalTextSmall}>{item.initialBalance}</Text>
+                                                                <Text style={styles.modalTextSmall}>{item.currency}</Text>
+                                                            </View>
+                                                            <Text style={styles.modalTextSmall}>{item.accType}</Text>
+                                                        </View>
+                                                    </TouchableOpacity>
+                                                )}
+                                            />
+                                        </View>
+                                    </TouchableOpacity>
+                                </Modal>
+
+                            </ScrollView>
+                        </KeyboardAvoidingView>
 
                     );
                 }}
             </Formik>
-
 
             {isImageModalVisible && selectedImage && (
                 <Modal visible={isImageModalVisible} transparent animationType="fade">
@@ -878,7 +941,7 @@ export default function OWTView({ route }) {
                                 source={selectedImage}
                                 style={styles.fullSizeImage}
                                 resizeMode="contain"
-                                onError={(error) => console.error("Image Load Error:", error)}
+                            //   onError={(error) => console.log("Image Load Error:", error)}
                             />
                         ) : (
                             <Text style={styles.errorText}>Error loading image</Text>
@@ -886,16 +949,15 @@ export default function OWTView({ route }) {
                     </View>
                 </Modal>
             )}
-        </View>
+
             {
-        !isLoading && (
-            <View></View>
-        )
-    }
-        </SafeAreaView >
+                !isLoading && (
+                    <View></View>
+                )
+            }
+        </SafeAreaView>
     );
 }
-
 
 const styles = StyleSheet.create({
 
@@ -908,9 +970,9 @@ const styles = StyleSheet.create({
     },
     backIcon: {
         position: 'absolute',
-        left: 6,
-        zIndex: 100,  
-      },
+        left: 0,
+        zIndex: 100,
+    },
     uploadText: { color: "blue", fontSize: 16, textAlign: "center", marginTop: 20 },
     sheetContent: { padding: 20, alignItems: "center" },
     option: { fontSize: 18, marginVertical: 10 },
@@ -1308,6 +1370,5 @@ const styles = StyleSheet.create({
         color: "#000",
         fontWeight: "bold",
     },
-
 
 });

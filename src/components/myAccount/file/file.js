@@ -1,23 +1,23 @@
-import { View, Text, StatusBar, Modal, SafeAreaView, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput } from 'react-native';
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { View, Text, StatusBar, Modal, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput } from 'react-native';
+import React, { useState, useRef, useCallback } from 'react';
 import { useTheme } from '../../../context/ThemeProvider';
 import { useNavigation, useFocusEffect } from '@react-navigation/native'; // Import navigation
 import Loader from '../../../utils/loader';
 import TextStyle from '../../../styles/TextStyle/textStyle';
-import { CancelButton, SubmitButton } from '../../../styles/button';
+import { SubmitButton } from '../../../styles/button';
 import UploadIcon from '../../../styles/commonSVG/kyc/upload';
-import { handleDownloadFile, handleFileDetails, handleProofUpload } from './FileController';
+import { handleDeleteFile, handleDownloadFile, handleFileConfig, handleFileDetails, handleProofUpload } from './FileController';
 import { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import ToastNotification from '../../../utils/toast/toastNotification';
 import { Formik } from 'formik';
 import FilePickerBottomSheet from '../../../utils/fileUpload';
 import ProofImageModal from '../../../utils/viewImage';
+import { SafeAreaView } from 'react-native-safe-area-context';
 // import RNFetchBlob from 'rn-fetch-blob';
 // import { Platform, PermissionsAndroid, Alert } from 'react-native';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
-
 
 // const requestStoragePermission = async () => {
 //   if (Platform.OS === 'android') {
@@ -38,7 +38,6 @@ const screenWidth = Dimensions.get('window').width;
 //     return true;
 //   }
 // };
-
 
 // const downloadFile = async (fileUrl) => {
 //     const hasPermission = await requestStoragePermission();
@@ -76,15 +75,13 @@ const screenWidth = Dimensions.get('window').width;
 //       });
 //   };
 
-
-const ListItem = ({ item, isVisible, setLoading, toastRef}) => {
+const ListItem = ({ item, isVisible, setLoading, isDeleteOption, setData, toastRef }) => {
 
     const { theme, isLightTheme } = useTheme();
     const [bounceValueView] = useState(new Animated.Value(1));
     const [bounceValueDownload] = useState(new Animated.Value(1));
     const [isModalVisible, setModalVisible] = useState(false);
     const [selectedProofImage, setSelectedProofImage] = useState('');
-
 
     const date = new Date(item.createdAt);
     const formattedDate = date.toLocaleString();
@@ -93,7 +90,6 @@ const ListItem = ({ item, isVisible, setLoading, toastRef}) => {
         opacity: withTiming(isVisible ? 1 : 0),
         transform: [{ scale: withTiming(isVisible ? 1 : 0.6) }],
     }));
-
 
     const handleOpenModal = (imageUrl) => {
         setSelectedProofImage(imageUrl);
@@ -105,14 +101,12 @@ const ListItem = ({ item, isVisible, setLoading, toastRef}) => {
         setSelectedProofImage('');
     };
 
-
-
-
-
     return (
-        <Animated.View style={[styles.horizontalCardContainerList, {
-            backgroundColor: theme.contentBox,
-        }, rStyle]}>
+        // <Animated.View style={[styles.horizontalCardContainerList, {
+        //     backgroundColor: theme.contentBox,
+        // }, rStyle]}>
+        <Animated.View style={[styles.horizontalCardContainer, { backgroundColor: theme.contentBox }]}>
+
             <View style={styles.row}>
                 <View style={styles.column}>
                     <Text style={TextStyle(theme).startText}>Date/Time</Text>
@@ -140,7 +134,6 @@ const ListItem = ({ item, isVisible, setLoading, toastRef}) => {
                 </View>
             </View>
 
-
             <View style={styles.spaceVerticalSmall} />
 
             <View style={styles.endColumn}>
@@ -165,9 +158,8 @@ const ListItem = ({ item, isVisible, setLoading, toastRef}) => {
 
                     <TouchableOpacity
                         onPress={() => {
-
                             const url = item.proofImage;
-                            const filename = url.substring(url.lastIndexOf('/') + 1); 
+                            const filename = url.substring(url.lastIndexOf('/') + 1);
                             handleDownloadFile({ filename }, setLoading, toastRef)
 
                         }}
@@ -177,6 +169,25 @@ const ListItem = ({ item, isVisible, setLoading, toastRef}) => {
                             <Text style={TextStyle(theme).viewButtonText}> Download </Text>
                         </View>
                     </TouchableOpacity>
+
+                    {isDeleteOption === 'yes' && (
+                        <>
+                            <View style={styles.space} />
+
+                            <TouchableOpacity
+                                onPress={() => {
+                                    console.log('file id >>>>', item.id);
+                                    handleDeleteFile({ fileID: item.id }, setLoading, setData, toastRef);
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                <View style={styles.actionBg}>
+                                    <Text style={TextStyle(theme).viewButtonText}> Delete </Text>
+                                </View>
+                            </TouchableOpacity>
+                        </>
+                    )
+                    }
                 </View>
 
             </View>
@@ -195,8 +206,8 @@ export default function Files() {
     const [selectedFieldName, setSelectedFieldName] = useState("profile_image");
     const [isSheetVisible, setSheetVisible] = useState(false);
     const toastRef = useRef(null);
-    const isPickingMedia = useRef(false);  // ✅ Define it inside Profile
-    const [selectedImage, setSelectedImage] = useState(null);
+    const isPickingMedia = useRef(false);
+    const [isDeleteOption, setIsDeleteOption] = useState(null);
     const [isImageModalVisible, setImageModalVisible] = useState(false);
 
     const [isModalVisible, setModalVisible] = useState(false);
@@ -205,24 +216,14 @@ export default function Files() {
     useFocusEffect(
         useCallback(() => {
             console.log("Fetching files...");
-            handleFileDetails(setIsLoading, setData);
+            handleFileDetails(setIsLoading, setData, toastRef);
+            handleFileConfig(setIsDeleteOption, toastRef)
         }, [])
     );
+
     const onViewableItemsChanged = ({ viewableItems }) => {
         setViewableItems(viewableItems.map((item) => item.item.id));
     };
-
-    // const openImageModal = (imageUri) => {
-    //     console.log("Opening Image Modal with URI:", imageUri);
-
-    //     if (!imageUri) {
-    //         console.error("Error: No image URI provided.");
-    //         return;
-    //     }
-
-    //     setSelectedImage({ uri: imageUri });
-    //     setImageModalVisible(true);
-    // };
 
     const handleOpenModal = (imageUrl) => {
         setSelectedProofImage(imageUrl);
@@ -233,10 +234,6 @@ export default function Files() {
         setModalVisible(false);
         setSelectedProofImage('');
     };
-
-
-
-
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
@@ -256,7 +253,7 @@ export default function Files() {
             <Formik
                 initialValues={{ proof_image: null }}
                 onSubmit={(values, { resetForm }) => {
-                    console.log("✅ Form Submitted", values);
+                    console.log("Form Submitted", values);
 
                     if (!values.proof_image) {
                         toastRef.current?.show("Please select a file before submitting", 'error', 400);
@@ -267,7 +264,7 @@ export default function Files() {
                         { proof_image: values.proof_image },
                         () => {
                             console.log("Form Reset");
-                            resetForm(); // Reset form after successful upload
+                            resetForm();
                         },
                         setIsLoading,
                         navigation,
@@ -284,10 +281,9 @@ export default function Files() {
                         ]}>
                             <View style={styles.spaceVerticalSmall} />
 
-
                             <TouchableOpacity
                                 onPress={() => {
-                                    console.log("📌 Upload Button Pressed");
+                                    console.log("Upload Button Pressed");
                                     setSelectedFieldName("proof_image");
                                     setSheetVisible(true);
                                 }}
@@ -298,7 +294,7 @@ export default function Files() {
 
                                             <Text
                                                 style={[TextStyle(theme).startText, { justifyContent: "center", alignItems: 'center' }]}
-                               
+
                                             >
                                                 Tap to preview the Document!
                                             </Text>
@@ -309,7 +305,6 @@ export default function Files() {
                                             proofImageUrl={selectedProofImage}
                                         />
                                     </TouchableOpacity>
-
 
                                 ) : (
                                     <View
@@ -352,14 +347,13 @@ export default function Files() {
                                 fieldName={selectedFieldName}
                             />
 
-
                         </View>
                         <View style={styles.spaceVerticalSmall} />
                         <Text style={TextStyle(theme).startText}>(Allowed file extensions: pdf, doc, jpeg, png, jpg. Maximum file size: 5 MB)</Text>
                         <View style={styles.spaceVerticalSmall} />
                         <View style={{ justifyContent: 'center', alignItems: 'center' }}>
                             <SubmitButton
-                                onPress={handleSubmit} // ✅ This ensures Formik's onSubmit is triggered
+                                onPress={handleSubmit}
                                 title="Save"
                             />
                         </View>
@@ -367,13 +361,12 @@ export default function Files() {
                 )}
             </Formik>
 
-
             <View style={styles.spaceVerticalSmall} />
             <View style={styles.flatListContainer}>
                 <FlatList
                     data={data}
                     renderItem={({ item, index }) => (
-                        <ListItem item={item} isVisible={viewableItems.includes(item.userId)} setLoading={setIsLoading} toastRef={toastRef}/>
+                        <ListItem item={item} isVisible={viewableItems.includes(item.userId)} setLoading={setIsLoading} isDeleteOption={isDeleteOption} setData={setData} toastRef={toastRef} />
                     )}
                     keyExtractor={(item, index) => `user-${item.userId}-${index}`}
                     onViewableItemsChanged={onViewableItemsChanged}
@@ -382,11 +375,7 @@ export default function Files() {
                     showsVerticalScrollIndicator={true}
                 />
 
-
-
             </View>
-
-
 
             {
                 !isLoading && (
@@ -397,10 +386,16 @@ export default function Files() {
     );
 }
 
-
 const styles = StyleSheet.create({
     flatListContainer: {
         height: screenHeight * 0.60,
+    },
+    horizontalCardContainer: {
+        width: screenWidth * 0.92,
+        padding: 15,
+        borderRadius: 10,
+        marginTop: 20,
+
     },
     horizontalCardContainerList: {
         width: '100%',
@@ -573,7 +568,6 @@ const styles = StyleSheet.create({
         flexDirection: 'column',
 
     },
-
 
     rowButton: {
         flexDirection: 'row',

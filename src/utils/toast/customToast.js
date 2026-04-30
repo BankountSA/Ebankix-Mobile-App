@@ -1,12 +1,7 @@
 import React, { useRef } from 'react';
-import {
-  SafeAreaView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TouchableOpacity
-} from 'react-native';
+import { StatusBar, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import ToastNotification from './toastNotification';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 function Toast() {
   const toastRef = useRef(null);

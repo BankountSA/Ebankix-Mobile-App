@@ -5,14 +5,13 @@ import { QuestionResponse } from '../../model/securityQuestion/sendListModel';
 import { QuestionCreateResponse } from '../../model/securityQuestion/questionCreateModel';
 
 export const handleToSendQuestionList = async (setData, setLoading,  toastRef) => {
-    console.log('handleEmailSendOTP called with:');
+    console.log('handleToSendQuestionList called with:');
     setLoading(true);
 
     try {
         const response = await SecurityQuestionListAPI.sendList();
 
-        console.log('SecurityQuestionListAPI response:', response);  // Check the structure of the response
-
+        console.log('SecurityQuestionListAPI response:', response);  
         console.log('Response Data:', response.data);
         console.log('Success here is:', response.data.success);
 
@@ -29,7 +28,8 @@ export const handleToSendQuestionList = async (setData, setLoading,  toastRef) =
         setLoading(false);
 
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+            return;
+            //toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {
@@ -66,7 +66,8 @@ export const handleCreateQuestion = async (values, resetForm, setLoading, toastR
         setLoading(false);
 
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+           return;
+            // toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {

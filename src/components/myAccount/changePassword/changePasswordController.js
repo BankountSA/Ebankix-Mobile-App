@@ -27,7 +27,8 @@ export const handleChangePassword = async (values, resetForm, setLoading, toastR
         setLoading(false);
 
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+            return;
+            //toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {

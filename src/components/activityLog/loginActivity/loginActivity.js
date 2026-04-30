@@ -1,18 +1,18 @@
-import { View, Text, StatusBar, SafeAreaView, Image, TouchableOpacity, StyleSheet, ImageBackground, Dimensions, ScrollView, TextInput, BackHandler } from 'react-native';
+import { View, Text, StatusBar, Image, TouchableOpacity, StyleSheet, ImageBackground, Dimensions, ScrollView, TextInput, BackHandler } from 'react-native';
 import React, { useState, useEffect, useRef } from 'react';
 import { useTheme } from '../../../context/ThemeProvider';
 import { useNavigation } from '@react-navigation/native'; // Import navigation
 import TextStyle from '../../../styles/TextStyle/textStyle';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { FlatList } from 'react-native-gesture-handler';
 import { activityLog } from '../activityLogController';
-
+import Toast from 'react-native-toast-message';
+import ToastNotification from '../../../utils/toast/toastNotification';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
-
-
 
 const ListItem = ({ item, isVisible }) => {
 
@@ -21,7 +21,7 @@ const ListItem = ({ item, isVisible }) => {
     const date = new Date(item.createdAt);
 
     const formattedDate = date.toLocaleString();
-    
+
     const navigation = useNavigation(); // Initialize navigation
 
     const rStyle = useAnimatedStyle(() => ({
@@ -29,10 +29,13 @@ const ListItem = ({ item, isVisible }) => {
         transform: [{ scale: withTiming(isVisible ? 1 : 0.6) }],
     }));
 
- 
+
 
     return (
-        <Animated.View style={[styles.horizontalCardContainer, rStyle, {backgroundColor: theme.contentBox}]}>
+        // <Animated.View style={[styles.horizontalCardContainer, rStyle, {backgroundColor: theme.contentBox}]}>
+   
+        <Animated.View style={[styles.horizontalCardContainer, { backgroundColor: theme.contentBox }]}>
+
             <View style={styles.rowStyle}>
                 <View>
                     <Text style={TextStyle(theme).startText}>Device</Text>
@@ -66,33 +69,31 @@ const ListItem = ({ item, isVisible }) => {
     );
 };
 
-
 export default function LoginActivity() {
-
 
     const [viewableItems, setViewableItems] = useState([]);
     const [data, setData] = useState([]);
     const { theme, isLightTheme } = useTheme();
     const navigation = useNavigation(); // Initialize navigation
     const [isLoading, setIsLoading] = useState(false);
-    const [selectedFilter, setSelectedFilter] = useState(null); // Track selected filter
-    const filters = ["Today", "Past 3 Days", "This Week", "Unread"];
 
+    const toastRef = useRef(null);
 
     useEffect(() => {
-        activityLog(setData, setIsLoading);
+        activityLog(setData, setIsLoading, toastRef);
     }, []);
 
     const onViewableItemsChanged = ({ viewableItems }) => {
         setViewableItems(viewableItems.map((item) => item.item.id));
     };
 
-   return (
+    return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
             <StatusBar
                 backgroundColor={theme.background}
                 barStyle={isLightTheme ? 'dark-content' : 'light-content'}
             />
+            <ToastNotification ref={toastRef} />
 
             <View style={styles.container}>
                 <View style={styles.fullPadding}>
@@ -112,6 +113,8 @@ export default function LoginActivity() {
 
                 </View>
                 <View style={styles.spaceVertical} />
+      
+
 
 
             </View>
@@ -125,10 +128,9 @@ export default function LoginActivity() {
     );
 }
 
-
 const styles = StyleSheet.create({
     flatListContainer: {
-        height: screenHeight * 0.92
+        height: screenHeight * 0.70
     },
     horizontalCardContainer: {
         width: '100%',
@@ -137,6 +139,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#F5F5F5', // Adjust based on theme
         alignSelf: 'center',
         marginTop: 20,
+
     },
 
     container: {
@@ -144,7 +147,7 @@ const styles = StyleSheet.create({
         //   padding:15
     },
     fullPadding: {
-        padding: 5
+        padding: 5, 
     },
 
     endRow: {
@@ -159,23 +162,7 @@ const styles = StyleSheet.create({
         justifyContent: 'flex-end',
         alignContent: 'flex-end'
     },
-    startRow: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        justifyContent: 'flex-start',
-        alignContent: 'flex-start'
-    },
-    absoluteBg: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        justifyContent: 'flex-end',
-        alignContent: 'flex-end',
-    },
-    elipseStyle: {
-        position: 'absolute', height: 250, width: 500,
-    },
+
 
     startText: {
         color: '#000',
@@ -187,46 +174,12 @@ const styles = StyleSheet.create({
     },
 
 
-
-    statusBg: {
-        backgroundColor: '#40BF6A1A',
-        borderColor: '#40BF6A',
-        borderRadius: 5,
-        paddingLeft: 10,
-        paddingEnd: 10,
-        paddingTop: 2,
-        paddingBottom: 2,
-        borderWidth: 1
-    },
-
-    actionBg: {
-        backgroundColor: '#FFDD55',
-        borderColor: '#FFDD55',
-        borderRadius: 5,
-        paddingHorizontal: 5,
-        paddingVertical: 5,
-        borderWidth: 1
-    },
-
-
-    subTitleBg: {
-        width: screenWidth * 0.45,
-        padding: 20,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.5,
-        shadowRadius: 2,
-        elevation: 8
-
-    },
-
     rowStyle: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between'
 
     },
-
     redirectRow: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -234,32 +187,7 @@ const styles = StyleSheet.create({
         marginLeft: 10,
         marginRight: 10,
     },
-    redirectRowOne: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        marginLeft: 15,
-        marginRight: 40,
-    },
 
-
-
-    iconStyle: {
-        width: 50,
-        height: 50,
-        backgroundColor: '#FFDD55',
-        borderRadius: 50
-    },
-    redirectImg: {
-        width: 22,
-        height: 22,
-
-    },
-    selectedContainer: {
-        paddingBottom: 5,
-        paddingTop: 5,
-        backgroundColor: '#dfdfdf',
-        borderRadius: 15,
-    },
     row: {
         flexDirection: 'row', // Align items horizontally
         justifyContent: 'space-between', // Space between items
@@ -272,35 +200,11 @@ const styles = StyleSheet.create({
         paddingLeft: 30,
         paddingTop: 50
     },
-    filterMainContainer: {
-        flexDirection: 'row',
-        padding: 10,
-        justifyContent: 'space-between'
 
-    },
-    filterContainer: {
-        paddingVertical: 7,
-        borderWidth: 2,
-        padding: 12,
-        justifyContent: 'center'
-    },
-    selectedIconStyle: {
-        width: 25,
-        height: 25
-    },
-    menuIconStyle: {
-        width: 40,
-        height: 40,
-        alignContent: 'flex-end',
-        alignItems: 'flex-end',
-        alignSelf: 'flex-end'
-    },
     space: {
         width: 10
     },
-    minorSpace: {
-        width: 5
-    },
+
     spaceVertical: {
         height: 25
     },
@@ -316,24 +220,7 @@ const styles = StyleSheet.create({
         height: 5
     },
 
-    profileImgBg: {
-        height: 50,
-        width: 50,
-        borderRadius: 50
-    },
-    svgBackground: {
-        flex: 1,
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        zIndex: 0,  // Ensures the background is behind the content
-    },
-    subBgBackground: {
-        ...StyleSheet.absoluteFillObject, // Makes the SVG cover the entire container
-        zIndex: 0,
-    },
+
     cardContainer: {
 
         aspectRatio: 1, // Ensures a square layout for the card
@@ -347,7 +234,6 @@ const styles = StyleSheet.create({
         zIndex: 1, // Ensures content is above the background
         paddingVertical: 20,
     },
-
 
     background: {
         flex: 1,

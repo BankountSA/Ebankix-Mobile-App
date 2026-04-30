@@ -28,7 +28,8 @@ export const handleEmailSendOTP = async (navigation, toastRef, email) => {
     } catch (error) {
         setLoading(false);
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+           return;
+            // toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {
@@ -86,7 +87,8 @@ export const handleDisableGoogle2FA = async (navigation, toastRef, twoFA) => {
     } catch (error) {
         setLoading(false);
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+          return;
+            //  toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {
@@ -133,7 +135,8 @@ export const handleDisableEmail2FA = async (navigation, toastRef, twoFA) => {
     } catch (error) {
         setLoading(false);
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+            return;
+            //toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {

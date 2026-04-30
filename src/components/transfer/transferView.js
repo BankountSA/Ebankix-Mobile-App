@@ -1,4 +1,4 @@
-import { View, Text, StatusBar, SafeAreaView, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput } from 'react-native';
+import { View, Text, StatusBar, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import TextStyle from '../../styles/TextStyle/textStyle';
 import { useTheme } from '../../context/ThemeProvider';
@@ -22,27 +22,47 @@ import CFTDarkIcon from '../../styles/commonSVG/transfer/dark/cftDark';
 import IWTLightIcon from '../../styles/commonSVG/transfer/light/iwtLight';
 import IWTDarkIcon from '../../styles/commonSVG/transfer/dark/iwtDark';
 import { getUserData } from '../../utils/storage';
-import { WebView } from 'react-native-webview';
 import ToastNotification from '../../utils/toast/toastNotification';
 import * as Animatable from 'react-native-animatable';
-
+import LightMenuIcon from '../../styles/commonSVG/light/lightMenu';
+import DarkMenuIcon from '../../styles/commonSVG/dark/darkMenu';
+import { handleFileConfig } from './transferController';
+import ShimmerPlaceholder from 'react-native-shimmer-placeholder';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
-export default function TransferView() {
-
+const TransferView = ({ openDrawer = () => {} }) => {
 
     const [data, setData] = useState([]);
     const { theme, isLightTheme } = useTheme();
-    const navigation = useNavigation(); // Initialize navigation
-    const [isLoading, setIsLoading] = useState(false);
+    const navigation = useNavigation(); 
+    const [isLoading, setIsLoading] = useState(true);
+    const [isShow, setIsShow] = useState(null);
+    const transferTypes = isShow?.split(',') || [];
 
     const toastRef = useRef(null);
 
-
     const [userData, setUserData] = useState({ kycStatus: '' });
+
+    const handleBackToMainPage = () => {
+        navigation.reset({
+            index: 0,
+            routes: [{ name: 'MainPage', params: { tab: '0' } }],
+        });
+    };
+
+    useEffect(() => {
+        const backAction = () => {
+            handleBackToMainPage();
+            return true;
+        };
+
+        const backHandler = BackHandler.addEventListener("hardwareBackPress", backAction);
+
+        return () => backHandler.remove();
+    }, []);
 
     useFocusEffect(
         useCallback(() => {
@@ -52,8 +72,14 @@ export default function TransferView() {
                     setUserData(data);
                 }
             };
-
             fetchData();
+        }, [])
+    );
+
+    useFocusEffect(
+        useCallback(() => {
+            console.log("Fetching files...");
+            handleFileConfig(setIsShow, setIsLoading, toastRef)
         }, [])
     );
 
@@ -63,233 +89,322 @@ export default function TransferView() {
                 backgroundColor={theme.background}
                 barStyle={isLightTheme ? 'dark-content' : 'light-content'}
             />
-            <Loader visible={isLoading} />
             <ToastNotification ref={toastRef} />
 
             <View style={styles.fullPadding}>
                 <View style={styles.header}>
+
+                    <TouchableOpacity onPress={() => handleBackToMainPage()}
+                        style={styles.backIcon}
+                    >
+                        {isLightTheme ? <LightBackIcon /> : <DarkBackIcon />}
+                    </TouchableOpacity>
+
                     <Text style={TextStyle(theme).title}>Transfers</Text>
+                    <TouchableOpacity onPress={openDrawer} style={styles.menuIcon}>
+                        {isLightTheme ? <LightMenuIcon /> : <DarkMenuIcon />}
+                    </TouchableOpacity>
                 </View>
-                <View style={styles.spaceVerticalSmall}></View>
-                <ScrollView>
-                    <TouchableOpacity onPress={() => {
-                        Number(userData.kycStatus) === 0
-                            ? toastRef.current?.show("Please complete KYC process before sending transfer request.", 'error', 400)
-                            : navigation.navigate('Transfer Between Accounts');
-                    }}>
-                        <Animatable.View
-                            animation="slideInLeft"
-                            duration={500}
-                            delay={200}
-                            style={[
-                                styles.horizontalCardcontainer,
-                                { backgroundColor: isLightTheme ? '#F5F5F5' : '#1D1D1D' },
-                            ]}
-                        >
-                            <View style={styles.sideMenuRowStyle}>
-                                <View style={{ flexDirection: 'row' }}>
-                                    {isLightTheme ? <TBALightIcon /> : <TBADarkIcon />}
-                                    <View style={styles.space} />
-                                    <View>
-                                        <Text style={TextStyle(theme).SideHeadingText}>Transfer Between Account</Text>
-                                    </View>
-                                </View>
-                                <NavigateIcon />
+                <View style={styles.spaceVerticalHalf}></View>
+
+                {isLoading ?
+                    <>
+                        <Animated.View style={[styles.horizontalCardcontainer, { backgroundColor: theme.contentBox }]}>
+
+                            <View style={styles.rowStyle}>
+                                <ShimmerPlaceholder style={styles.shimmerBox} />
+                                <ShimmerPlaceholder style={styles.shimmerBox} />
                             </View>
-                        </Animatable.View>
-                    </TouchableOpacity>
-
-
-                    <View style={styles.spaceVerticalSmall}></View>
-                    <TouchableOpacity onPress={() => {
-
-                        Number(userData.kycStatus) === 0
-                            ? toastRef.current?.show("Please complete KYC process before sending transfer request.", 'error', 400)
-                            : navigation.navigate('Transfer Between Users');
-
-
-                    }}>
-                        <Animatable.View
-                            animation="slideInLeft"
-                            duration={500}
-                            delay={300}
-                            style={[
-                                styles.horizontalCardcontainer,
-                                { backgroundColor: isLightTheme ? '#F5F5F5' : '#1D1D1D' },
-                            ]}
-                        >
-                            <View style={styles.sideMenuRowStyle}>
-
-                                <View style={{ flexDirection: 'row' }}>
-                                    {isLightTheme ? <TBULightIcon /> : <TBUDarkIcon />}
-                                    <View style={styles.space} />
-                                    <View>
-                                        <Text style={TextStyle(theme).SideHeadingText}>Transfer Between Users</Text>
-                                    </View>
-                                </View>
-                                <NavigateIcon />
+                            <View style={styles.spaceVerticalSmall} />
+                            <View style={styles.rowStyle}>
+                                <ShimmerPlaceholder style={styles.shimmerBox} />
+                                <ShimmerPlaceholder style={styles.shimmerBox} />
                             </View>
-                        </Animatable.View>
-                    </TouchableOpacity>
-                    <View style={styles.spaceVerticalSmall}></View>
-                    <TouchableOpacity onPress={() => {
-
-                        Number(userData.kycStatus) === 0
-                            ? toastRef.current?.show("Please complete KYC process before sending transfer request.", 'error', 400)
-                            : navigation.navigate('Outgoing Wire Transfer');
-
-
-                    }}>
-                        <Animatable.View
-                            animation="slideInLeft"
-                            duration={500}
-                            delay={400}
-                            style={[
-                                styles.horizontalCardcontainer,
-                                { backgroundColor: isLightTheme ? '#F5F5F5' : '#1D1D1D' },
-                            ]}
-                        >
-                            <View style={styles.sideMenuRowStyle}>
-
-                                <View style={{ flexDirection: 'row' }}>
-                                    {isLightTheme ? <OWTLightIcon /> : <OWTDarkIcon />}
-                                    <View style={styles.space} />
-                                    <View>
-                                        <Text style={TextStyle(theme).SideHeadingText}>Outgoing Wire Transfer</Text>
-                                    </View>
-                                </View>
-                                <NavigateIcon />
+                        </Animated.View>
+                        <View style={styles.spaceVerticalHalf}></View>
+                        <Animated.View style={[styles.horizontalCardcontainer, { backgroundColor: theme.contentBox }]}>
+                            <View style={styles.rowStyle}>
+                                <ShimmerPlaceholder style={styles.shimmerBox} />
+                                <ShimmerPlaceholder style={styles.shimmerBox} />
                             </View>
-                        </Animatable.View>
-                    </TouchableOpacity>
+                            <View style={styles.spaceVerticalSmall} />
+                            <View style={styles.rowStyle}>
+                                <ShimmerPlaceholder style={styles.shimmerBox} />
+                                <ShimmerPlaceholder style={styles.shimmerBox} />
+                            </View>
+                            <View style={styles.spaceVerticalSmall} />
 
+                        </Animated.View>
+                        <View style={styles.spaceVerticalHalf}></View>
+                        <Animated.View style={[styles.horizontalCardcontainer, { backgroundColor: theme.contentBox }]}>
+                            <View style={styles.rowStyle}>
+                                <ShimmerPlaceholder style={styles.shimmerBox} />
+                                <ShimmerPlaceholder style={styles.shimmerBox} />
+                            </View>
+                            <View style={styles.spaceVerticalSmall} />
+                            <View style={styles.rowStyle}>
+                                <ShimmerPlaceholder style={styles.shimmerBox} />
+                                <ShimmerPlaceholder style={styles.shimmerBox} />
+                            </View>
+                            <View style={styles.spaceVerticalSmall} />
 
-                    <View style={styles.spaceVerticalSmall}></View>
-                    <TouchableOpacity onPress={() => {
+                        </Animated.View>
+                        <View style={styles.spaceVerticalHalf}></View>
+                        <Animated.View style={[styles.horizontalCardcontainer, { backgroundColor: theme.contentBox }]}>
+                            <View style={styles.rowStyle}>
+                                <ShimmerPlaceholder style={styles.shimmerBox} />
+                                <ShimmerPlaceholder style={styles.shimmerBox} />
+                            </View>
+                            <View style={styles.spaceVerticalSmall} />
+                            <View style={styles.rowStyle}>
+                                <ShimmerPlaceholder style={styles.shimmerBox} />
+                                <ShimmerPlaceholder style={styles.shimmerBox} />
+                            </View>
+                            <View style={styles.spaceVerticalSmall} />
 
-                        Number(userData.kycStatus) === 0
-                            ? toastRef.current?.show("Please complete KYC process before sending transfer request.", 'error', 400)
-                            : navigation.navigate('Outgoing SEPA Transfer');
+                        </Animated.View>
+                    </>
+                    :
 
+                    <ScrollView>
+                        {transferTypes.includes('tba') && (
+                            <>
+                                <TouchableOpacity onPress={() => {
+                                    navigation.navigate('Transfer Between Accounts')
+                                    // Number(userData.kycStatus) === 0
+                                    //     ? toastRef.current?.show("Please complete KYC process before sending transfer request.", 'error', 400)
+                                    //     : navigation.navigate('Transfer Between Accounts');
+                                }}>
+                                    <View
 
-                    }}>
+                                        style={[
+                                            styles.horizontalCardcontainer,
+                                            { backgroundColor: isLightTheme ? '#F5F5F5' : '#1D1D1D' },
+                                        ]}
+                                    >
+                                        <View style={styles.sideMenuRowStyle}>
+                                            <View style={{ flexDirection: 'row' }}>
+                                                {isLightTheme ? <TBALightIcon /> : <TBADarkIcon />}
+                                                <View style={styles.space} />
+                                                <View>
+                                                    <Text style={TextStyle(theme).SideHeadingText}>Transfer Between Account</Text>
+                                                </View>
+                                            </View>
+                                            <NavigateIcon />
+                                        </View>
+                                    </View>
+                                </TouchableOpacity>
+                                <View style={styles.spaceVerticalSmall}></View>
+
+                            </>
+                        )}
+
+                        {transferTypes.includes('tbu') && (
+                            <>
+                                <TouchableOpacity onPress={() => {
+                                    navigation.navigate('Transfer Between Users')
+                                    // Number(userData.kycStatus) === 0
+                                    //     ? toastRef.current?.show("Please complete KYC process before sending transfer request.", 'error', 400)
+                                    //     : navigation.navigate('Transfer Between Users');
+
+                                }}>
+                                    <View
+
+                                        style={[
+                                            styles.horizontalCardcontainer,
+                                            { backgroundColor: isLightTheme ? '#F5F5F5' : '#1D1D1D' },
+                                        ]}
+                                    >
+                                        <View style={styles.sideMenuRowStyle}>
+
+                                            <View style={{ flexDirection: 'row' }}>
+                                                {isLightTheme ? <TBULightIcon /> : <TBUDarkIcon />}
+                                                <View style={styles.space} />
+                                                <View>
+                                                    <Text style={TextStyle(theme).SideHeadingText}>Transfer Between Users</Text>
+                                                </View>
+                                            </View>
+                                            <NavigateIcon />
+                                        </View>
+                                    </View>
+                                </TouchableOpacity>
+                                <View style={styles.spaceVerticalSmall}></View>
+
+                            </>
+                        )}
+                        {transferTypes.includes('owt') && (
+                            <>
+
+                                <TouchableOpacity onPress={() => {
+                                    navigation.navigate('Outgoing Wire Transfer')
+                                    // Number(userData.kycStatus) === 0
+                                    //     ? toastRef.current?.show("Please complete KYC process before sending transfer request.", 'error', 400)
+                                    //     : navigation.navigate('Outgoing Wire Transfer');
+
+                                }}>
+                                    <View
+                                        style={[
+                                            styles.horizontalCardcontainer,
+                                            { backgroundColor: isLightTheme ? '#F5F5F5' : '#1D1D1D' },
+                                        ]}
+                                    >
+                                        <View style={styles.sideMenuRowStyle}>
+
+                                            <View style={{ flexDirection: 'row' }}>
+                                                {isLightTheme ? <OWTLightIcon /> : <OWTDarkIcon />}
+                                                <View style={styles.space} />
+                                                <View>
+                                                    <Text style={TextStyle(theme).SideHeadingText}>Outgoing Wire Transfer</Text>
+                                                </View>
+                                            </View>
+                                            <NavigateIcon />
+                                        </View>
+                                    </View>
+                                </TouchableOpacity>
+
+                                <View style={styles.spaceVerticalSmall}></View>
+
+                            </>
+
+                        )}
 
                         <Animatable.View
-                            animation="slideInLeft"
-                            duration={500}
                             delay={500}
-                            style={[
-                                styles.horizontalCardcontainer,
-                                { backgroundColor: isLightTheme ? '#F5F5F5' : '#1D1D1D' },
-                            ]}
                         >
-                            <View style={styles.sideMenuRowStyle}>
+                            <TouchableOpacity onPress={() => {
+                                navigation.navigate('Outgoing SEPA Transfer')
+                                // Number(userData.kycStatus) === 0
+                                //     ? toastRef.current?.show("Please complete KYC process before sending transfer request.", 'error', 400)
+                                //     : navigation.navigate('Outgoing SEPA Transfer');
 
-                                <View style={{ flexDirection: 'row' }}>
-                                    {isLightTheme ? <SEPALightIcon /> : <SEPADarkIcon />}
-                                    <View style={styles.space} />
-                                    <View>
-                                        <Text style={TextStyle(theme).SideHeadingText}>SEPA Transfer</Text>
+                            }}>
+
+                                <View
+
+                                    style={[
+                                        styles.horizontalCardcontainer,
+                                        { backgroundColor: isLightTheme ? '#F5F5F5' : '#1D1D1D' },
+                                    ]}
+                                >
+                                    <View style={styles.sideMenuRowStyle}>
+
+                                        <View style={{ flexDirection: 'row' }}>
+                                            {isLightTheme ? <SEPALightIcon /> : <SEPADarkIcon />}
+                                            <View style={styles.space} />
+                                            <View>
+                                                <Text style={TextStyle(theme).SideHeadingText}>SEPA Transfer</Text>
+                                            </View>
+                                        </View>
+                                        <NavigateIcon />
                                     </View>
                                 </View>
-                                <NavigateIcon />
-                            </View>
+                            </TouchableOpacity>
+
+                            <View style={styles.spaceVerticalSmall}></View>
                         </Animatable.View>
-                    </TouchableOpacity>
 
-                    <View style={styles.spaceVerticalSmall}></View>
-                    <TouchableOpacity onPress={() => {
-
-                        Number(userData.kycStatus) === 0
-                            ? toastRef.current?.show("Please complete KYC process before sending transfer request.", 'error', 400)
-                            : navigation.navigate('Card Funding Transfer');
-
-
-                    }}>
                         <Animatable.View
-                            animation="slideInLeft"
-                            duration={500}
-                            delay={600}
-                            style={[
-                                styles.horizontalCardcontainer,
-                                { backgroundColor: isLightTheme ? '#F5F5F5' : '#1D1D1D' },
-                            ]}
+                            delay={500}
                         >
-                            <View style={styles.sideMenuRowStyle}>
-                                <View style={{ flexDirection: 'row' }}>
-                                    {isLightTheme ? <CFTLightIcon /> : <CFTDarkIcon />}
-                                    <View style={styles.space} />
-                                    <View>
-                                        <Text style={TextStyle(theme).SideHeadingText}>Card Funding Transfer</Text>
+                            <TouchableOpacity onPress={() => {
+                                navigation.navigate('Card Funding Transfer')
+
+                                // Number(userData.kycStatus) === 0
+                                //     ? toastRef.current?.show("Please complete KYC process before sending transfer request.", 'error', 400)
+                                //     : navigation.navigate('Card Funding Transfer');
+
+                            }}>
+                                <View
+
+                                    style={[
+                                        styles.horizontalCardcontainer,
+                                        { backgroundColor: isLightTheme ? '#F5F5F5' : '#1D1D1D' },
+                                    ]}
+                                >
+                                    <View style={styles.sideMenuRowStyle}>
+                                        <View style={{ flexDirection: 'row' }}>
+                                            {isLightTheme ? <CFTLightIcon /> : <CFTDarkIcon />}
+                                            <View style={styles.space} />
+                                            <View>
+                                                <Text style={TextStyle(theme).SideHeadingText}>Card Funding Transfer</Text>
+                                            </View>
+                                        </View>
+                                        <NavigateIcon />
                                     </View>
                                 </View>
-                                <NavigateIcon />
-                            </View>
+                            </TouchableOpacity>
+                            <View style={styles.spaceVerticalSmall}></View>
                         </Animatable.View>
-                    </TouchableOpacity>
-                    <View style={styles.spaceVerticalSmall}></View>
 
-                    <TouchableOpacity onPress={() => {
-
-                        Number(userData.kycStatus) === 0
-                            ? toastRef.current?.show("You must complete KYC before accessing Buy/Sell Crypto page.", 'error', 400)
-                            : navigation.navigate('Buy/Sell Crypto');
-
-                    }}>
                         <Animatable.View
-                            animation="slideInLeft"
-                            duration={500}
-                            delay={700}
-                            style={[
-                                styles.horizontalCardcontainer,
-                                { backgroundColor: isLightTheme ? '#F5F5F5' : '#1D1D1D' },
-                            ]}
+                            delay={500}
                         >
-                            <View style={styles.sideMenuRowStyle}>
-                                <View style={{ flexDirection: 'row' }}>
-                                    {isLightTheme ? <BSCLightIcon /> : <BSCDarkIcon />}
-                                    <View style={styles.space} />
-                                    <View>
-                                        <Text style={TextStyle(theme).SideHeadingText}>Buy Sell Crypto</Text>
+                            <TouchableOpacity onPress={() => {
+                                navigation.navigate('Buy/Sell Crypto')
+                                // Number(userData.kycStatus) === 0
+                                //     ? toastRef.current?.show("You must complete KYC before accessing Buy/Sell Crypto page.", 'error', 400)
+                                //     : navigation.navigate('Buy/Sell Crypto');
+
+                            }}>
+                                <View
+
+                                    style={[
+                                        styles.horizontalCardcontainer,
+                                        { backgroundColor: isLightTheme ? '#F5F5F5' : '#1D1D1D' },
+                                    ]}
+                                >
+                                    <View style={styles.sideMenuRowStyle}>
+                                        <View style={{ flexDirection: 'row' }}>
+                                            {isLightTheme ? <BSCLightIcon /> : <BSCDarkIcon />}
+                                            <View style={styles.space} />
+                                            <View>
+                                                <Text style={TextStyle(theme).SideHeadingText}>Buy Sell Crypto</Text>
+                                            </View>
+                                        </View>
+                                        <NavigateIcon />
                                     </View>
                                 </View>
-                                <NavigateIcon />
-                            </View>
+                            </TouchableOpacity>
+
+                            <View style={styles.spaceVerticalSmall}></View>
                         </Animatable.View>
-                    </TouchableOpacity>
 
-                    <View style={styles.spaceVerticalSmall}></View>
-                    <TouchableOpacity onPress={() => {
-                        Number(userData.kycStatus) === 0
-                            ? toastRef.current?.show("Please complete KYC process before sending transfer request.", 'error', 400)
-                            : navigation.navigate('Incoming Wire Transfer');
+                        {transferTypes.includes('iwt') && (
+                            <>
+                                <TouchableOpacity onPress={() => {
+                                    navigation.navigate('Incoming Wire Transfer')
+                                    // Number(userData.kycStatus) === 0
+                                    //     ? toastRef.current?.show("Please complete KYC process before sending transfer request.", 'error', 400)
+                                    //     : navigation.navigate('Incoming Wire Transfer');
+                                }}>
+                                    <View
 
-
-
-                    }}>
-                        <Animatable.View
-                            animation="slideInLeft"
-                            duration={500}
-                            delay={800}
-                            style={[
-                                styles.horizontalCardcontainer,
-                                { backgroundColor: isLightTheme ? '#F5F5F5' : '#1D1D1D' },
-                            ]}
-                        >
-                            <View style={styles.sideMenuRowStyle}>
-                                <View style={{ flexDirection: 'row' }}>
-                                    {isLightTheme ? <IWTLightIcon /> : <IWTDarkIcon />}
-                                    <View style={styles.space} />
-                                    <View>
-                                        <Text style={TextStyle(theme).SideHeadingText}>Incoming Wire Transfer</Text>
+                                        style={[
+                                            styles.horizontalCardcontainer,
+                                            { backgroundColor: isLightTheme ? '#F5F5F5' : '#1D1D1D' },
+                                        ]}
+                                    >
+                                        <View style={styles.sideMenuRowStyle}>
+                                            <View style={{ flexDirection: 'row' }}>
+                                                {isLightTheme ? <IWTLightIcon /> : <IWTDarkIcon />}
+                                                <View style={styles.space} />
+                                                <View>
+                                                    <Text style={TextStyle(theme).SideHeadingText}>Incoming Wire Transfer</Text>
+                                                </View>
+                                            </View>
+                                            <NavigateIcon />
+                                        </View>
                                     </View>
-                                </View>
-                                <NavigateIcon />
-                            </View>
-                        </Animatable.View>
-                    </TouchableOpacity>
 
-                </ScrollView>
+                                </TouchableOpacity>
+                            </>
+
+                        )}
+
+                    </ScrollView>
+
+                }
+
             </View>
             {!isLoading && (
                 <View></View>
@@ -298,9 +413,12 @@ export default function TransferView() {
     );
 }
 
-
 const styles = StyleSheet.create({
-
+    shimmerBox: {
+        width: 120,
+        height: 15,
+        borderRadius: 5,
+    },
     changeRoute: {
         flexDirection: 'row',
         paddingBottom: 10,
@@ -571,6 +689,13 @@ const styles = StyleSheet.create({
         width: 25,
         height: 25
     },
+    spaceVerticalHalf: {
+        height: 12
+    },
+    menuIcon: {
+        position: 'absolute',
+        right: 10,  // Ensures icon is always at the left
+    },
     menuIconStyle: {
         width: 40,
         height: 40,
@@ -657,3 +782,5 @@ const styles = StyleSheet.create({
         borderRadius: 10
     }
 });
+
+export default TransferView;

@@ -1,4 +1,4 @@
-import { View, Text, Modal, StatusBar, SafeAreaView, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
+import { View, Text, Modal, StatusBar, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler, KeyboardAvoidingView, Platform } from 'react-native';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import TextStyle from '../../../styles/TextStyle/textStyle';
 import { useTheme } from '../../../context/ThemeProvider';
@@ -10,17 +10,15 @@ import Loader from '../../../utils/loader';
 import ToastNotification from '../../../utils/toast/toastNotification';
 import moment from 'moment';
 import DropdownIcon from '../../../styles/commonSVG/dropdown/dropdownIcon';
-import { fetchTransactionFeeDebounced, handleGetAccountDetails, handleTbaRequest } from './transferBAController';
+import { fetchTransactionFeeDebounced, handleGetAccountDetails, handleOtpRequest, handleSendTBA, handleTbaRequest } from './transferBAController';
 import { Formik } from 'formik';
 import { TBAValidationSchema } from '../../../utils/validate';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
 export default function TBAView() {
-
-
 
     const { theme, isLightTheme } = useTheme();
     const navigation = useNavigation(); // Initialize navigation
@@ -29,23 +27,38 @@ export default function TBAView() {
     const [otherData, setOtherData] = useState([]);
     const toastRef = useRef(null);
     const [isDropdownVisible, setIsDropdownVisible] = useState(false);
+    const [otpField, setOtpField] = useState(false);
+
     const [isOtherAccDropdownVisible, setIsOtherAccDropdownVisible] = useState(false);
     const [selectedAccount, setSelectedAccount] = useState(null);
     const [fieldToUpdate, setFieldToUpdate] = useState(null);
     const [transactionFee, setTransactionFee] = useState(null);
     const [convertedAmount, setConvertedAmount] = useState(null);
+
+    const [currencyOne, setCurrencyOne] = useState(null);
+    const [currencyTwo, setCurrencyTwo] = useState(null);
+    const [exchangeRate, setExchangeRate] = useState(null);
+
     const [feeError, setFeeError] = useState(null);
-
-
-
 
     useFocusEffect(
         useCallback(() => {
-            handleGetAccountDetails(setIsLoading, setAccData, setOtherData);
+            let isActive = true;
+
+            const fetchData = async () => {
+                if (!isActive) return;
+
+                await handleGetAccountDetails(setIsLoading, setAccData, setOtherData, toastRef);
+                await handleOtpRequest(setIsLoading, toastRef, setOtpField);
+            };
+
+            fetchData();
+
+            return () => {
+                isActive = false;
+            };
         }, [])
     );
-
-
 
     const accDebitOptions = accData.length
         ? accData.map((item) => ({
@@ -53,10 +66,9 @@ export default function TBAView() {
             accountNumber: item.accountNumber,
             balance: `${item.currency} ${parseFloat(item.initialBalance).toFixed(2)}`,
             accType: item.corporateAccType ? item.corporateAccType : item.accountType,
-            value: item.accountNumber // Only store accountNumber in Formik
+            value: item.accountNumber
         }))
         : [{ id: '0', accountNumber: 'No accounts found', balance: '', accType: '', value: '' }];
-
 
     const accCreditOptions = otherData.length
         ? otherData.map((item) => ({
@@ -64,11 +76,9 @@ export default function TBAView() {
             accountNumber: item.accountNumber,
             balance: `${item.currency} ${parseFloat(item.initialBalance).toFixed(2)}`,
             accType: item.corporateAccType ? item.corporateAccType : item.accountType,
-            value: item.accountNumber // Only store accountNumber in Formik
+            value: item.accountNumber
         }))
         : [{ id: '0', accountNumber: 'No accounts found', balance: '', accType: '', value: '' }];
-
-
 
     useEffect(() => {
         const backAction = () => {
@@ -96,247 +106,315 @@ export default function TBAView() {
                     <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backIcon}>
                         {isLightTheme ? <LightBackIcon /> : <DarkBackIcon />}
                     </TouchableOpacity>
+                    <View style={styles.space} />
                     <Text style={TextStyle(theme).title}>Transfer Between Accounts</Text>
                 </View>
-                <View style={styles.spaceVerticalSmall}></View>
+                </View>
+
+                {/* <View style={styles.spaceVerticalSmall}></View> */}
                 <Formik
-                    initialValues={{ debitAccount: '', creditAccount: '', amountToTransfer: '', description: '' }}
+                    initialValues={{ debitAccount: '', creditAccount: '', amountToTransfer: '', description: '', otp: '' }}
                     validationSchema={TBAValidationSchema}
                     onSubmit={(values, { resetForm }) => {
-
                         console.log("Submitting with values:", values);
                         handleTbaRequest(values, resetForm, setIsLoading, navigation, toastRef);
                         console.log("Submitting with values...............");
 
-                    }}                >
+                    }}
+                >
                     {({ handleChange, handleBlur, handleSubmit, resetForm, values, errors, touched, setFieldValue }) => (
-                        <ScrollView showsVerticalScrollIndicator={false}>
-                            <View style={styles.spaceVerticalVerySmall} />
+                        <KeyboardAvoidingView
+                            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                            style={{ flex: 1 }}
+                            keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
 
-                            <View style={{ justifyContent: 'center', padding: 2, alignItems: 'flex-start' }}>
-                                <Text style={TextStyle(theme).editProfileText}>Select Debit Account</Text>
-                                <TouchableOpacity
-                                    style={styles.dropdown(theme)}
-                                    onPress={() => {
-                                        if (accData.length) {
-                                            setFieldToUpdate('debitAccount');
-                                            setIsDropdownVisible(true);
+                        >
+
+                            <ScrollView
+
+                                showsVerticalScrollIndicator={false}
+                                keyboardShouldPersistTaps="handled"
+                                contentContainerStyle={{ paddingBottom: 20, paddingHorizontal: 15 }}
+                            >
+                                <View style={styles.spaceVerticalVerySmall} />
+
+                                <View style={{ justifyContent: 'center', padding: 2, alignItems: 'flex-start' }}>
+                                    <Text style={TextStyle(theme).editProfileText}>Select Debit Account</Text>
+                                    <TouchableOpacity
+                                        style={styles.dropdown(theme)}
+                                        onPress={() => {
+                                            if (accData.length) {
+                                                setFieldToUpdate('debitAccount');
+                                                setIsDropdownVisible(true);
+                                            }
+                                        }}
+                                    >
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: screenWidth * 0.85 }}>
+                                            <View style={{ flexDirection: 'column' }}>
+                                                <Text style={TextStyle(theme).editProfileText}>Debit From</Text>
+                                                {values.debitAccount ? (
+                                                    <View>
+                                                        <Text style={TextStyle(theme).dropdownText}>
+                                                            {accDebitOptions.find(option => option.value === values.debitAccount)?.accountNumber}
+                                                        </Text>
+                                                        <Text style={[TextStyle(theme).dropdownText, { fontSize: 12, color: 'gray' }]}>
+                                                            {accDebitOptions.find(option => option.value === values.debitAccount)?.balance}
+                                                        </Text>
+                                                    </View>
+                                                ) : (
+                                                    <Text style={TextStyle(theme).dropdownText}>No Account</Text>
+                                                )}
+                                            </View>
+                                            <DropdownIcon />
+                                        </View>
+                                    </TouchableOpacity>
+
+                                    {touched.debitAccount && errors.debitAccount && (
+                                        <Text style={TextStyle(theme).error}>{errors.debitAccount}</Text>
+                                    )}
+                                </View>
+
+                                <View style={{ justifyContent: 'center', padding: 2, alignItems: 'flex-start' }}>
+                                    <Text style={TextStyle(theme).editProfileText}>Select Credit Account</Text>
+                                    <TouchableOpacity
+                                        style={styles.dropdown(theme)}
+                                        onPress={() => {
+                                            if (accData.length) {
+                                                setFieldToUpdate('creditAccount');
+                                                setIsDropdownVisible(true);
+                                            }
+                                        }}
+                                    >
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: screenWidth * 0.85 }}>
+                                            <View style={{ flexDirection: 'column' }}>
+                                                <Text style={TextStyle(theme).editProfileText}>Credit To</Text>
+                                                {values.creditAccount ? (
+                                                    <View>
+                                                        <Text style={TextStyle(theme).dropdownText}>
+                                                            {accCreditOptions.find(option => option.value === values.creditAccount)?.accountNumber}
+                                                        </Text>
+                                                        <Text style={[TextStyle(theme).dropdownText, { fontSize: 12, color: 'gray' }]}>
+                                                            {accCreditOptions.find(option => option.value === values.creditAccount)?.balance}
+                                                        </Text>
+                                                    </View>
+                                                ) : (
+                                                    <Text style={TextStyle(theme).dropdownText}>No Account</Text>
+                                                )}
+                                            </View>
+                                            <DropdownIcon />
+                                        </View>
+                                    </TouchableOpacity>
+                                    {touched.creditAccount && errors.creditAccount && (
+                                        <Text style={TextStyle(theme).error}>{errors.creditAccount}</Text>
+                                    )}
+                                </View>
+
+                                <Text style={TextStyle(theme).editProfileText}>Amount to transfer</Text>
+                                <TextInput
+                                    style={TextStyle(theme).input}
+                                    keyboardType='numeric'
+                                    onChangeText={(text) => {
+                                        handleChange('amountToTransfer')(text);
+                                        if (text.trim() === '') return;
+
+                                        setTransactionFee(null);
+                                        setConvertedAmount(null);
+                                        setFeeError(null);
+                                        if (values.debitAccount && values.creditAccount && text) {
+                                            fetchTransactionFeeDebounced(values.debitAccount, values.creditAccount, text, setTransactionFee, setConvertedAmount, setExchangeRate, setCurrencyOne, setCurrencyTwo, setFeeError);
                                         }
                                     }}
-                                >
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: screenWidth * 0.85 }}>
-                                        <View style={{ flexDirection: 'column' }}>
-                                            <Text style={TextStyle(theme).editProfileText}>Debit From</Text>
-                                            {values.debitAccount ? (
-                                                <View>
-                                                    <Text style={TextStyle(theme).dropdownText}>
-                                                        {accDebitOptions.find(option => option.value === values.debitAccount)?.accountNumber}
-                                                    </Text>
-                                                    <Text style={[TextStyle(theme).dropdownText, { fontSize: 12, color: 'gray' }]}>
-                                                        {accDebitOptions.find(option => option.value === values.debitAccount)?.balance}
-                                                    </Text>
-                                                </View>
-                                            ) : (
-                                                <Text style={TextStyle(theme).dropdownText}>No Account</Text>
-                                            )}
-                                        </View>
-                                        <DropdownIcon />
-                                    </View>
-                                </TouchableOpacity>
+                                    onBlur={handleBlur('amountToTransfer')}
+                                    value={values.amountToTransfer}
+                                    selectionColor="#1d1d1d"
+                                />
 
-                                {touched.debitAccount && errors.debitAccount && (
-                                    <Text style={TextStyle(theme).error}>{errors.debitAccount}</Text>
+                                {touched.amountToTransfer && errors.amountToTransfer && (
+                                    <Text style={TextStyle(theme).error}>{errors.amountToTransfer}</Text>
                                 )}
-                            </View>
 
+                                {values.amountToTransfer !== '' && (
+                                    <View style={{ flexDirection: 'column' }}>
 
-                            <View style={{ justifyContent: 'center', padding: 2, alignItems: 'flex-start' }}>
-                                <Text style={TextStyle(theme).editProfileText}>Select Credit Account</Text>
-                                <TouchableOpacity
-                                    style={styles.dropdown(theme)}
-                                    onPress={() => {
-                                        if (accData.length) {
-                                            setFieldToUpdate('creditAccount');
-                                            setIsDropdownVisible(true);
-                                        }
-                                    }}
-                                >
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: screenWidth * 0.85 }}>
-                                        <View style={{ flexDirection: 'column' }}>
-                                            <Text style={TextStyle(theme).editProfileText}>Credit To</Text>
-                                            {values.creditAccount ? (
-                                                <View>
-                                                    <Text style={TextStyle(theme).dropdownText}>
-                                                        {accCreditOptions.find(option => option.value === values.creditAccount)?.accountNumber}
-                                                    </Text>
-                                                    <Text style={[TextStyle(theme).dropdownText, { fontSize: 12, color: 'gray' }]}>
-                                                        {accCreditOptions.find(option => option.value === values.creditAccount)?.balance}
-                                                    </Text>
-                                                </View>
-                                            ) : (
-                                                <Text style={TextStyle(theme).dropdownText}>No Account</Text>
-                                            )}
-                                        </View>
-                                        <DropdownIcon />
+                                        {transactionFee !== 0 && transactionFee !== null && (
+                                            <View style={{ flexDirection: 'row' }}>
+                                                <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                    Transaction Fee: {transactionFee}
+                                                </Text>
+                                                <View style={{ width: 5 }} />
+                                                <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                    {currencyOne || ''}
+                                                </Text>
+                                            </View>
+                                        )}
+
+                                        {convertedAmount !== 0 && convertedAmount !== null && (
+                                            <View style={{ flexDirection: 'row' }}>
+                                                <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                    Converted Amount: {convertedAmount}
+                                                </Text>
+                                                <View style={{ width: 5 }} />
+                                                <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                    {currencyTwo || ''}
+                                                </Text>
+                                            </View>
+                                        )}
+
+                                        {exchangeRate !== 0 && exchangeRate !== null && (
+                                            <View style={{ flexDirection: 'row' }}>
+                                                <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                    Exchange Rate: {exchangeRate ? exchangeRate : ''}
+                                                </Text>
+                                                <View style={{ width: 5 }} />
+                                                <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                    {currencyTwo || ''}
+                                                </Text>
+                                            </View>
+                                        )}
+
+                                        <View style={styles.spaceVerticalSmall}></View>
+
                                     </View>
-                                </TouchableOpacity>
-                                {touched.creditAccount && errors.creditAccount && (
-                                    <Text style={TextStyle(theme).error}>{errors.creditAccount}</Text>
                                 )}
-                            </View>
 
+                                {feeError && (
+                                    <Text style={[TextStyle(theme).error]}>{feeError}</Text>
+                                )}
 
-                            <Text style={TextStyle(theme).editProfileText}>Amount to transfer</Text>
-                            <TextInput
-                                style={TextStyle(theme).input}
-                                keyboardType='numeric'
-                                onChangeText={(text) => {
-                                    handleChange('amountToTransfer')(text);
-                                    if (text.trim() === '') return;
+                                <Text style={TextStyle(theme).editProfileText}>Description</Text>
+                                <TextInput
+                                    style={[TextStyle(theme).input, { minHeight: 80, maxHeight: 150, textAlignVertical: 'top' }]}
+                                    onChangeText={handleChange('description')}
+                                    onBlur={handleBlur('description')}
+                                    value={values.description}
+                                    multiline={true}
+                                    numberOfLines={5}
+                                    selectionColor="#ffdd55"
+                                />
 
-                                    setTransactionFee(null);
-                                    setConvertedAmount(null);
-                                    setFeeError(null);
-                                    if (values.debitAccount && values.creditAccount && text) {
+                                <View style={styles.spaceVerticalSmall}></View>
 
-                                        fetchTransactionFeeDebounced(values.debitAccount, values.creditAccount, text, setTransactionFee, setConvertedAmount, setFeeError);
-                                    }
-                                }}
-                                onBlur={handleBlur('amountToTransfer')}
-                                value={values.amountToTransfer}
-                                selectionColor="#1d1d1d"
-                            />
+                                {otpField ?
+                                    <>
+                                        <SubmitButton
+                                            onPress={
 
-                            {touched.amountToTransfer && errors.amountToTransfer && (
-                                <Text style={TextStyle(theme).error}>{errors.amountToTransfer}</Text>
-                            )}
+                                                () => {
+                                                    console.log('Submit button pressed!');
+                                                    handleSendTBA(setIsLoading, toastRef)
+                                                    console.log('pressing!!!');
+                                                }
 
+                                            } title="Send OTP" />
+                                        <View style={styles.spaceVerticalSmall}></View>
+                                        <Text style={TextStyle(theme).editProfileText}>Verification Code</Text>
 
+                                        <TextInput
+                                            style={[TextStyle(theme).input]}
+                                            onChangeText={(text) => {
+                                                const cleaned = text.replace(/[^0-9]/g, '').slice(0, 6);
+                                                handleChange('otp')(cleaned);
+                                            }}
+                                            placeholder='Enter the Code'
+                                            keyboardType='numeric'
+                                            onBlur={handleBlur('otp')}
+                                            value={values.otp}
+                                            selectionColor="#ffdd55"
+                                        />
+                                    </> : null
+                                }
 
-                            {values.amountToTransfer !== '' && (transactionFee !== null && transactionFee !== 0 && convertedAmount !== null && convertedAmount !== 0) && (
-                                <View style={{ flexDirection: 'column' }}>
-                                    <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
-                                        Transaction Fee: {transactionFee || '0.00'} {values.currency || ''}
-                                    </Text>
-                                    <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
-                                        Converted Amount: {convertedAmount || '0.00'} {values.currency || ''}
-                                    </Text>
-                                    <View style={styles.spaceVerticalSmall}></View>
+                                <View style={styles.rowButton}>
+
+                                    <CancelButton
+                                        onPress={() => {
+                                            resetForm();
+                                        }}
+                                        title="Cancel" />
+                                    <View style={styles.space} />
+                                    <View style={styles.space} />
+
+                                    <SubmitButton
+                                        onPress={
+
+                                            () => {
+                                                console.log('Submit button pressed!');
+                                                handleSubmit();
+                                                console.log('pressing!!!');
+                                            }
+
+                                        } title="Submit" />
 
                                 </View>
-                            )}
+                                <Modal visible={isDropdownVisible} transparent animationType="fade">
+                                    <TouchableOpacity style={styles.modalOverlay} onPress={() => setIsDropdownVisible(false)}>
+                                        <View style={styles.modalContent}>
+                                            <FlatList
+                                                data={accDebitOptions}
+                                                keyExtractor={(item) => item.id.toString()}
+                                                renderItem={({ item }) => (
+                                                    <TouchableOpacity
+                                                        style={styles.modalItem}
+                                                        onPress={() => {
+                                                            if (item.id !== '0') setFieldValue(fieldToUpdate, item.value);
+                                                            setIsDropdownVisible(false);
+                                                        }}
+                                                    >
+                                                        <View style={{ flexDirection: 'column' }}>
+                                                            {/* Account Number */}
+                                                            <Text style={styles.modalText}>{item.accountNumber}</Text>
 
-                            {feeError && (
-                                <Text style={[TextStyle(theme).error]}>{feeError}</Text>
-                            )}
+                                                            <Text style={[styles.modalTextSmall, { color: 'gray' }]}>{item.balance}</Text>
+                                                            <Text style={[styles.modalTextSmall, { color: 'gray' }]}>{item.accType}</Text>
 
+                                                        </View>
+                                                    </TouchableOpacity>
+                                                )}
+                                            />
+                                        </View>
+                                    </TouchableOpacity>
+                                </Modal>
 
-                            <Text style={TextStyle(theme).editProfileText}>Description</Text>
-                            <TextInput
-                                style={[TextStyle(theme).input, { minHeight: 80, maxHeight: 150, textAlignVertical: 'top' }]}
-                                onChangeText={handleChange('description')}
-                                onBlur={handleBlur('description')}
-                                value={values.description}
-                                multiline={true}
-                                numberOfLines={5}
-                                selectionColor="#ffdd55"
-                            />
+                                <Modal visible={isOtherAccDropdownVisible} transparent animationType="fade">
+                                    <TouchableOpacity style={styles.modalOverlay} onPress={() => setIsOtherAccDropdownVisible(false)}>
+                                        <View style={styles.modalContent}>
+                                            <FlatList
+                                                data={accCreditOptions}
+                                                keyExtractor={(item) => item.id.toString()}
+                                                renderItem={({ item }) => (
+                                                    <TouchableOpacity
+                                                        style={styles.modalItem}
+                                                        onPress={() => {
+                                                            if (item.id !== '0') setFieldValue(fieldToUpdate, item.value); // Store only accountNumber
+                                                            setIsDropdownVisible(false);
+                                                        }}
+                                                    >
+                                                        <View style={{ flexDirection: 'column' }}>
+                                                            {/* Account Number */}
+                                                            <Text style={styles.modalText}>{item.accountNumber}</Text>
 
+                                                            <Text style={[styles.modalTextSmall, { color: 'gray' }]}>{item.balance}</Text>
+                                                            <Text style={[styles.modalTextSmall, { color: 'gray' }]}>{item.accType}</Text>
 
+                                                        </View>
+                                                    </TouchableOpacity>
+                                                )}
+                                            />
+                                        </View>
+                                    </TouchableOpacity>
+                                </Modal>
+                            </ScrollView>
+                        </KeyboardAvoidingView>
 
-                            <View style={styles.spaceVerticalSmall}></View>
-
-                            <View style={styles.rowButton}>
-
-                                <CancelButton
-                                    onPress={() => {
-                                        resetForm();
-                                    }}
-                                    title="Cancel" />
-                                <View style={styles.space} />
-                                <View style={styles.space} />
-
-                                <SubmitButton
-                                    onPress={
-
-                                        () => {
-                                            console.log('Submit button pressed!');
-                                            handleSubmit();
-                                            console.log('pressing!!!');
-                                        }
-
-                                    } title="Submit" />
-
-                            </View>
-                            <Modal visible={isDropdownVisible} transparent animationType="fade">
-                                <TouchableOpacity style={styles.modalOverlay} onPress={() => setIsDropdownVisible(false)}>
-                                    <View style={styles.modalContent}>
-                                        <FlatList
-                                            data={accDebitOptions}
-                                            keyExtractor={(item) => item.id.toString()}
-                                            renderItem={({ item }) => (
-                                                <TouchableOpacity
-                                                    style={styles.modalItem}
-                                                    onPress={() => {
-                                                        if (item.id !== '0') setFieldValue(fieldToUpdate, item.value);
-                                                        setIsDropdownVisible(false);
-                                                    }}
-                                                >
-                                                    <View style={{ flexDirection: 'column' }}>
-                                                        {/* Account Number */}
-                                                        <Text style={styles.modalText}>{item.accountNumber}</Text>
-
-                                                        <Text style={[styles.modalTextSmall, { color: 'gray' }]}>{item.balance}</Text>
-                                                        <Text style={[styles.modalTextSmall, { color: 'gray' }]}>{item.accType}</Text>
-
-                                                    </View>
-                                                </TouchableOpacity>
-                                            )}
-                                        />
-                                    </View>
-                                </TouchableOpacity>
-                            </Modal>
-
-
-                            <Modal visible={isOtherAccDropdownVisible} transparent animationType="fade">
-                                <TouchableOpacity style={styles.modalOverlay} onPress={() => setIsOtherAccDropdownVisible(false)}>
-                                    <View style={styles.modalContent}>
-                                        <FlatList
-                                            data={accCreditOptions}
-                                            keyExtractor={(item) => item.id.toString()}
-                                            renderItem={({ item }) => (
-                                                <TouchableOpacity
-                                                    style={styles.modalItem}
-                                                    onPress={() => {
-                                                        if (item.id !== '0') setFieldValue(fieldToUpdate, item.value); // Store only accountNumber
-                                                        setIsDropdownVisible(false);
-                                                    }}
-                                                >
-                                                    <View style={{ flexDirection: 'column' }}>
-                                                        {/* Account Number */}
-                                                        <Text style={styles.modalText}>{item.accountNumber}</Text>
-
-                                                        <Text style={[styles.modalTextSmall, { color: 'gray' }]}>{item.balance}</Text>
-                                                        <Text style={[styles.modalTextSmall, { color: 'gray' }]}>{item.accType}</Text>
-
-                                                    </View>
-                                                </TouchableOpacity>
-                                            )}
-                                        />
-                                    </View>
-                                </TouchableOpacity>
-                            </Modal>
-                        </ScrollView>
                     )}
                 </Formik>
-            </View>
+       
             {!isLoading && (
                 <View></View>
             )}
         </SafeAreaView>
     );
 }
-
 
 const styles = StyleSheet.create({
     header: {
@@ -348,9 +426,9 @@ const styles = StyleSheet.create({
     },
     backIcon: {
         position: 'absolute',
-        left: 6,
-        zIndex: 100,  
-      },
+        left: 0,
+        zIndex: 100,
+    },
 
     uploadText: { color: "blue", fontSize: 16, textAlign: "center", marginTop: 20 },
     sheetContent: { padding: 20, alignItems: "center" },
@@ -736,6 +814,5 @@ const styles = StyleSheet.create({
         color: "#000",
         fontWeight: "bold",
     },
-
 
 });

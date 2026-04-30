@@ -1,4 +1,4 @@
-import { View, Modal, Text, StatusBar, SafeAreaView, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput } from 'react-native';
+import { View, Modal, Text, StatusBar, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput } from 'react-native';
 import React, { useState, useEffect, useRef } from 'react';
 import TextStyle from '../../styles/TextStyle/textStyle';
 import { useTheme } from '../../context/ThemeProvider';
@@ -19,17 +19,15 @@ import CopyLightIcon from '../../styles/commonSVG/deposit/light/copyLight';
 import CopyDarkIcon from '../../styles/commonSVG/deposit/dark/copyDark';
 import { CancelButton, SubmitButton } from '../../styles/button';
 import LinearIndicator from '../../styles/linearIndicator';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
-
 
 export default function Withdraw() {
 
     const [isCoinDropdownVisible, setIsCoinDropdownVisible] = useState(false);
     const [isNetworkDropdownVisible, setIsNetworkDropdownVisible] = useState(false);
-
 
     const currencyOptions = [
         { label: 'BTC', value: 'btc' },
@@ -42,7 +40,6 @@ export default function Withdraw() {
         { label: 'ERC20', value: 'ERC20' },
         { label: 'BEP20', value: 'BEP20' },
     ];
-
 
     const [data, setData] = useState([]);
     const { theme, isLightTheme } = useTheme();
@@ -57,7 +54,6 @@ export default function Withdraw() {
         setIsNetworkDropdownVisible(!isNetworkDropdownVisible);
     };
 
-
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
             <StatusBar
@@ -65,7 +61,6 @@ export default function Withdraw() {
                 barStyle={isLightTheme ? 'dark-content' : 'light-content'}
             />
             <Loader visible={isLoading} />
-
 
             <View style={styles.fullPadding}>
                 <View style={styles.header}>
@@ -76,7 +71,6 @@ export default function Withdraw() {
                     >
                         {isLightTheme ? <LightBackIcon /> : <DarkBackIcon />}
                     </TouchableOpacity>
-
 
                     <View style={{ paddingLeft: 120, justifyContent: 'center' }}>
                         <Text style={TextStyle(theme).title}>Withdraw</Text>
@@ -99,7 +93,6 @@ export default function Withdraw() {
                             {({ handleChange, handleBlur, handleSubmit, setFieldValue, values, errors, touched }) => {
                                 return (
                                     <View style={styles.form}>
-
 
                                         <Text style={TextStyle(theme).startText}>Select Crypto/Currency Type</Text>
                                         <View style={styles.spaceVerticalSmall}></View>
@@ -146,7 +139,6 @@ export default function Withdraw() {
                                                 </View>
                                             </TouchableOpacity>
                                         </Modal>
-
 
                                         <Text style={TextStyle(theme).startText}>Select Network</Text>
                                         <View style={styles.spaceVerticalSmall}></View>
@@ -234,7 +226,6 @@ export default function Withdraw() {
                                             <Text style={TextStyle(theme).error}>{errors.name}</Text>
                                         )}
 
-
                                         <LinearIndicator />
 
                                         <View style={[styles.row, { justifyContent: 'space-between' }]}>
@@ -271,12 +262,9 @@ export default function Withdraw() {
                                             <View style={styles.space} />
                                             <View style={styles.space} />
 
-
                                             <SubmitButton
                                                 onPress={handleSubmit}
                                                 title="Submit" />
-
-
 
                                         </View>
 
@@ -287,7 +275,6 @@ export default function Withdraw() {
                         </Formik>
                     </View>
 
-
                 </ScrollView>
             </View>
             {!isLoading && (
@@ -296,7 +283,6 @@ export default function Withdraw() {
         </SafeAreaView>
     );
 }
-
 
 const styles = StyleSheet.create({
     rowButton: {

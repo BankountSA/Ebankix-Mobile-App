@@ -1,4 +1,4 @@
-import { View, Text, StatusBar, SafeAreaView, BackHandler, ToastAndroid, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput } from 'react-native';
+import { View, Text, StatusBar, BackHandler, ToastAndroid, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput } from 'react-native';
 import React, { useState, useEffect, useRef } from 'react';
 import TextStyle from '../../styles/TextStyle/textStyle';
 import { useTheme } from '../../context/ThemeProvider';
@@ -24,17 +24,16 @@ import ToastNotification from '../../utils/toast/toastNotification';
 import Loader from '../../utils/loader';
 import QRCode from "react-native-qrcode-svg";
 import { handleEnableGoogle2FA, handleGoogleAuthKey } from './googleAuthController';
-import Clipboard from "@react-native-clipboard/clipboard";
+import * as Clipboard from 'expo-clipboard';
 import { widthPercentageToDP as wp, heightPercentageToDP as hp } from 'react-native-responsive-screen';
 import { ScaledSheet, scale, moderateScale, verticalScale } from 'react-native-size-matters';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { KeyboardAwareScrollView, KeyboardToolbar } from 'react-native-keyboard-controller';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
 export default function GoogleAuth2FA() {
-
 
     const [data, setData] = useState([]);
     const { theme, isLightTheme } = useTheme();
@@ -43,8 +42,8 @@ export default function GoogleAuth2FA() {
 
     const toastRef = useRef(null);
 
-    const copyToClipboard = () => {
-        Clipboard.setString(data.secret);
+    const copyToClipboard = async () => {
+        await Clipboard.setStringAsync(data?.secret ?? '');
         toastRef.current?.show("Secret Key Copied!", 'info', 400);
     };
 
@@ -59,15 +58,13 @@ export default function GoogleAuth2FA() {
         return () => backHandler.remove();
     }, [navigation]);
 
-
-
-
     useEffect(() => {
         handleGoogleAuthKey(setData, setIsLoading, toastRef);
     }, []);
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
+            
             <StatusBar
                 backgroundColor={theme.background}
                 barStyle={isLightTheme ? 'dark-content' : 'light-content'}
@@ -87,11 +84,14 @@ export default function GoogleAuth2FA() {
                         >
                             {isLightTheme ? <LightBackIcon /> : <DarkBackIcon />}
                         </TouchableOpacity>
-                        <Text style={TextStyle(theme).title}>Enable Google Authenticator</Text>
+                        <View style={styles.spaceWidth}></View>
+
+                        <Text style={TextStyle(theme).title}>Enable Google Authentication</Text>
                     </View>
                     <View style={styles.spaceVerticalVerySmall}></View>
-                    <ScrollView showsVerticalScrollIndicator={false}>
-
+                    
+                    {/* <ScrollView showsVerticalScrollIndicator={false}> */}
+                    <KeyboardAwareScrollView bottomOffset={60} contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
                         <View style={[styles.columnStyle, { justifyContent: 'center', alignContent: 'center' }]}>
                             <View>
                                 <Text style={[TextStyle(theme).startText,]}>Google Authenticator is a dynamic password tool that works like SMS dynamic verification. A dynamic verification code is generated every 30s after binding, and the verification code can be used for security verification of operations such as login, coin withdrawal, and modification of security settings.</Text>
@@ -100,13 +100,12 @@ export default function GoogleAuth2FA() {
 
                         </View>
 
-
                         <View style={[
                             styles.horizontalCardcontainer,
                             { backgroundColor: isLightTheme ? '#F5F5F5' : '#1D1D1D' },
                         ]}>
                             <View style={styles.row}>
-                                <View style={[styles.columnStyle, { padding: moderateScale(1) }]}>
+                                <View style={[styles.columnStyle, { padding: moderateScale(2) }]}>
                                     {isLightTheme ? <OneGoogleIconLight /> : <OneGoogleIconDark />}
                                     <View style={{ paddingLeft: moderateScale(15) }}>
                                         {isLightTheme ? <LineGoogleIconLight /> : <LineGoogleIconDark />}
@@ -128,19 +127,20 @@ export default function GoogleAuth2FA() {
 
                                     <View style={{ paddingLeft: moderateScale(10), paddingRight: moderateScale(40) }}>
                                         <Text style={TextStyle(theme).sideText}>Download Google Authenticator APP</Text>
-                                        <View style={styles.spaceVerticalSmall}></View>
+                                        <View style={styles.spaceVerticalVerySmall}></View>
+
                                         <Text style={TextStyle(theme).startText}>iOS users log in to the App Store to search for "Google Authenticator".</Text>
                                         <View style={styles.spaceVerticalVerySmall}></View>
+
                                         <Text style={TextStyle(theme).startText}>Android users log in to the app store or use the mobile browser to search for "Google Authenticator".</Text>
-                                        <View style={styles.spaceVerticalSmall} />
+                                         <View style={styles.spaceVertical} />                                       
 
                                         <Text style={TextStyle(theme).sideText}>Add key in Google Authenticator and back up</Text>
                                         <View style={styles.spaceVerticalSmall}></View>
                                         <Text style={TextStyle(theme).startText}>Open Google Authenticator, scan the QR code or enter the key below to add the verification token.</Text>
 
                                         <View style={styles.spaceVerticalSmall}></View>
-                                        <View style={styles.spaceVerticalVerySmall}></View>
-
+                                        <View style={styles.spaceVertical}></View>
 
                                         <View style={[styles.row, { justifyContent: 'flex-start' }]}>
 
@@ -165,15 +165,15 @@ export default function GoogleAuth2FA() {
                                                     {isLightTheme ? <CopyGoogleIconLight /> : <CopyGoogleIconDark />}
                                                 </TouchableOpacity>
 
-
                                             </View>
                                         </View>
 
                                         <View style={styles.spaceVertical}></View>
-                                        {/* <View style={styles.spaceVerticalSmall}></View> */}
+                                        <View style={styles.spaceVerticalVerySmall}></View>
 
                                         <Text style={TextStyle(theme).startText}>Note: Please save your private key properly in case of any login issues caused by switching or losing your phone.</Text>
                                         <View style={styles.spaceVertical}></View>
+
                                         <Text style={TextStyle(theme).sideText}>Please enter the 6-digit google authentication code.</Text>
                                         <View style={styles.spaceVertical}></View>
 
@@ -196,16 +196,16 @@ export default function GoogleAuth2FA() {
                                     return (
                                         <View style={styles.form}>
 
-
                                             <TextInput
                                                 style={[
                                                     TextStyle(theme).googleCodeText,
+                                                    { paddingHorizontal: 8,paddingVertical: 12,borderRadius:4}
 
                                                 ]} onChangeText={handleChange('code')}
                                                 onBlur={handleBlur('code')}
                                                 placeholder=' Enter code here'
                                                 keyboardType='numeric'
-
+                                                
                                                 value={values.code}
                                                 selectionColor="#FFDD55" />
                                             <View style={styles.spaceVerticalVerySmall}></View>
@@ -214,7 +214,6 @@ export default function GoogleAuth2FA() {
                                                 <Text style={TextStyle(theme).error}>{errors.code}</Text>
                                             )}
                                             <View style={styles.spaceVerticalVerySmall}></View>
-
 
                                             <SubmitButton
                                                 onPress={handleSubmit}
@@ -232,10 +231,8 @@ export default function GoogleAuth2FA() {
                         <View style={styles.spaceVertical}></View>
                         <View style={styles.spaceVertical}></View>
 
-
-
-
-                    </ScrollView>
+                    {/* </ScrollView> */}
+                    </KeyboardAwareScrollView>
                 </View>
 
             </View>
@@ -243,10 +240,11 @@ export default function GoogleAuth2FA() {
             {!isLoading && (
                 <View></View>
             )}
+        
+        {/* <KeyboardToolbar /> */}
         </SafeAreaView>
     );
 }
-
 
 const styles = StyleSheet.create({
     changeRoute: {
@@ -256,8 +254,10 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     form: {
-        paddingTop: 5,
-        paddingBottom: 10,
+        // paddingTop: 5,
+        // paddingBottom: 10,
+        
+        paddingHorizontal: 12,
     },
     header: {
         flexDirection: 'row',
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
     },
     backIcon: {
         position: 'absolute',
-        left: 6,
+        left: 4,
         zIndex: 100,  
       },
     background: {
@@ -279,8 +279,6 @@ const styles = StyleSheet.create({
     fullPadding: {
         padding: moderateScale(15)
     },
-
-
 
     horizontalCardcontainer: {
         width: wp('92%'),
@@ -316,7 +314,6 @@ const styles = StyleSheet.create({
         flexDirection: 'column',
         justifyContent: 'flex-start',
 
-
     },
     sideMenuRowStyle: {
         flexDirection: 'row',
@@ -333,7 +330,6 @@ const styles = StyleSheet.create({
         justifyContent: 'flex-start',
     },
 
-
     column: {
         flexDirection: 'column', // Align items horizontally
         justifyContent: 'space-between', // Space between items
@@ -341,6 +337,9 @@ const styles = StyleSheet.create({
 
     spaceDouble: {
         width: wp('3')
+    },
+    spaceWidth: {
+        width: wp('5')
     },
     spaceVertical: {
         height: hp('3%')

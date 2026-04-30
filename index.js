@@ -1,7 +1,9 @@
-import { AppRegistry } from 'react-native';
-import App from './src/App';
-import { name as appName } from './app.json';
+import { registerRootComponent } from 'expo';
 import { Buffer } from 'buffer';
-global.Buffer = Buffer;
+import App from './src/App';
 
-AppRegistry.registerComponent(appName, () => App);
+if (!global.Buffer) {
+  global.Buffer = Buffer;
+}
+
+registerRootComponent(App);

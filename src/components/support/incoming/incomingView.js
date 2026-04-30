@@ -1,4 +1,4 @@
-import { View, Text, StatusBar, Animated, Easing, SafeAreaView, Modal, Image, TouchableOpacity, StyleSheet, ImageBackground, Dimensions, ScrollView, TextInput, BackHandler } from 'react-native';
+import { View, Text, StatusBar, Animated, Easing, Modal, Image, TouchableOpacity, StyleSheet, ImageBackground, Dimensions, ScrollView, TextInput, BackHandler, KeyboardAvoidingView, Platform } from 'react-native';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useTheme } from '../../../context/ThemeProvider';
 import { useNavigation, useFocusEffect } from '@react-navigation/native'; // Import navigation
@@ -15,20 +15,18 @@ import { Formik } from 'formik';
 import { createTicketValidationSchema } from '../../../utils/validate';
 import { CancelButton, SubmitButton } from '../../../styles/button';
 import ToastNotification from '../../../utils/toast/toastNotification';
-import { handleCreateTicket, handleTicketListWithFilter } from './incomingController';
+import { handleCreateTicket, handleTicketListWithFilter, handleUnreadMessage } from './incomingController';
 import NoRecordIcon from '../../../styles/commonSVG/support/noRecord';
 import moment from 'moment';
 import * as Animatable from 'react-native-animatable'
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
-
 const ListItem = ({ item, index, isVisible }) => {
 
     const { theme, isLightTheme } = useTheme();
-
 
     const navigation = useNavigation(); // Initialize navigation
 
@@ -36,8 +34,6 @@ const ListItem = ({ item, index, isVisible }) => {
         opacity: withTiming(isVisible ? 1 : 0),
         transform: [{ scale: withTiming(isVisible ? 1 : 0.6) }],
     }));
-
-
 
     return (
         <Animatable.View
@@ -78,7 +74,6 @@ const ListItem = ({ item, index, isVisible }) => {
                     <Text style={[TextStyle(theme).endboldText]}>{item.subject}</Text>
                 </View>
 
-
                 <View style={styles.endRow}>
                     <View style={styles.endColumn}>
                         <Text style={TextStyle(theme).startText}>Action</Text>
@@ -92,29 +87,24 @@ const ListItem = ({ item, index, isVisible }) => {
 
                 </View>
 
-
             </View>
-
-
 
         </Animatable.View>
     );
 };
 
-
 export default function Incoming() {
-
 
     const [viewableItems, setViewableItems] = useState([]);
     const toastRef = useRef(null);
 
     const [data, setData] = useState([]);
-
+    const [ticketIds, setTicketIds] = useState([]);
 
     const [createTicket, setCreateTicket] = useState(false);
 
-    const filters = ["Today", "Past 3 Days", "This Week"];
-//    const filters = ["Today", "Past 3 Days", "This Week", "Unread"];
+    // const filters = ["Today", "Past 3 Days", "This Week"];
+       const filters = ["Today", "Past 3 Days", "This Week", "Unread"];
 
     const [slideAnim] = useState(new Animated.Value(-300));
     const [fromDate, setFromDate] = useState(null);
@@ -124,7 +114,6 @@ export default function Incoming() {
     const [isLoading, setIsLoading] = useState(false);
     const flatListRef = useRef(null);
     const debounceTimer = useRef(null);
-
 
     const [searchText, setSearchText] = useState("");
     const [filteredData, setFilteredData] = useState([]);
@@ -150,7 +139,7 @@ export default function Incoming() {
     useEffect(() => {
         if (fromDate && toDate) {
             console.log("Both dates updated, calling API...", fromDate, toDate);
-            handleTicketListWithFilter("incoming", fromDate, toDate, setData, setFilteredData, setIsLoading);
+            handleTicketListWithFilter("incoming", fromDate, toDate, setData, setFilteredData, setIsLoading, toastRef);
         }
     }, [fromDate, toDate]);
 
@@ -160,7 +149,7 @@ export default function Incoming() {
             setToDate(null);
             setSelectedFilter({ label: "All", value: "all" });
             setSearchText('');
-            handleTicketList("incoming", setData, setFilteredData, setIsLoading, toastRef);
+            handleTicketList("incoming", setData, setFilteredData, setIsLoading, toastRef, setTicketIds);
         }, [])
     );
 
@@ -168,7 +157,6 @@ export default function Incoming() {
         console.log("Viewable Items:", viewableItems);
         setViewableItems(viewableItems.map((item) => item.item.id));
     }, []);
-
 
     const handleSearch = (text) => {
         console.log("Search Input:", text);
@@ -183,7 +171,6 @@ export default function Incoming() {
             filterData(text, selectedFilter);
         }, 300);
     };
-
 
     useEffect(() => {
         filterData(searchText, selectedFilter);
@@ -221,39 +208,31 @@ export default function Incoming() {
         setFilteredData(filtered);
     };
 
-
-
     const handleFilterSelect = (filter) => {
         setSelectedFilter(filter);
 
         if (filter === "Today") {
             const today = moment().format("YYYY-MM-DD");
             console.log("today.......", today);
-            handleTicketListWithFilter("incoming", today, today, setData, setFilteredData, setIsLoading);
+            handleTicketListWithFilter("incoming", today, today, setData, setFilteredData, setIsLoading, toastRef);
 
         } else if (filter === "Past 3 Days") {
             const fromDateDays = moment().subtract(3, "days").format("YYYY-MM-DD");
             const toDateDays = moment().format("YYYY-MM-DD");
-            handleTicketListWithFilter("incoming", fromDateDays, toDateDays, setData, setFilteredData, setIsLoading);
+            handleTicketListWithFilter("incoming", fromDateDays, toDateDays, setData, setFilteredData, setIsLoading, toastRef);
 
         } else if (filter === "This Week") {
             const startOfWeek = moment().startOf("week").format("YYYY-MM-DD");
             const endOfWeek = moment().endOf("week").format("YYYY-MM-DD");
-            handleTicketListWithFilter("incoming", startOfWeek, endOfWeek, setData, setFilteredData, setIsLoading);
+            handleTicketListWithFilter("incoming", startOfWeek, endOfWeek, setData, setFilteredData, setIsLoading, toastRef);
 
         } else if (filter === "Unread") {
-            // const startOfWeek = moment().startOf("week").format("YYYY-MM-DD");
-            // const endOfWeek = moment().endOf("week").format("YYYY-MM-DD");
-            // fetchTickets(startOfWeek, endOfWeek);
-            // handleTicketListWithFilter(ticketId, setData, setIsLoading);
+         
+            handleUnreadMessage(ticketIds, setData, setFilteredData, toastRef, setIsLoading);
 
         }
 
     };
-
-
-
-
 
     useEffect(() => {
         if (createTicket) {
@@ -273,25 +252,20 @@ export default function Incoming() {
         }
     }, [createTicket]);
 
-
-
-
-
-
-
-
     return (
+        
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
             <StatusBar
                 backgroundColor={theme.background}
                 barStyle={isLightTheme ? 'dark-content' : 'light-content'}
             />
+            <Loader visible={isLoading} />
+
             <ToastNotification ref={toastRef} />
 
             <View style={styles.container}>
-                <Loader visible={isLoading} />
 
-                <View style={styles.spaceVerticalHalf}></View>
+                {/* <View style={styles.spaceVerticalHalf}></View> */}
                 <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
                     <TouchableOpacity onPress={() => {
                         setCreateTicket(true);
@@ -332,20 +306,19 @@ export default function Incoming() {
 
                         <View style={{ flex: 1, justifyContent: "center", }}>
                             <CustomDatePicker
-                                label="From"
+                                label="Date From"
                                 selectedDate={fromDate}
                                 onSelectDate={(date) => handleDateSelection(date, "from")} />
                         </View>
                         <View style={styles.spaceBwText} />
                         <View style={{ flex: 1, justifyContent: "center", }}>
                             <CustomDatePicker
-                                label="To"
+                                label="Date To"
                                 selectedDate={toDate}
                                 onSelectDate={(date) => handleDateSelection(date, "to")} />
                         </View>
                     </View>
                 </View>
-
 
                 <View style={styles.filterMainContainer}>
                     {filters.map((filter, index) => (
@@ -390,8 +363,6 @@ export default function Incoming() {
                     </View>
                 )}
 
-
-
                 {/* 
                     <View style={styles.flatListContainer}>
                         <FlatList
@@ -407,74 +378,78 @@ export default function Incoming() {
                         />
                     </View> */}
 
-
             </View>
             <Modal visible={createTicket} transparent={true} animationType="fade">
-                <View style={styles.overlay}>
-                    <Animated.View
-                        style={[
-                            styles.bottomSheet,
-                            { transform: [{ translateY: slideAnim }], backgroundColor: theme.background },
-                        ]}
-                    >
-                        <Text style={TextStyle(theme).LogoutText}>Create Ticket</Text>
+                <KeyboardAvoidingView 
+                    behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                    style={{ flex: 1 }}
+                >
+                    <View style={styles.overlay}>
+                        <Animated.View
+                            style={[
+                                styles.bottomSheet,
+                                { transform: [{ translateY: slideAnim }], backgroundColor: theme.background },
+                            ]}
+                        >
+                            <Text style={TextStyle(theme).LogoutText}>Create Ticket</Text>
 
-                        <View style={styles.form}>
-                            <Formik
-                                initialValues={{ subject: '', message: '' }}
-                                validationSchema={createTicketValidationSchema}
-                                onSubmit={(values, { resetForm }) => {
-                                    console.log('Formik onSubmit called with:', values);
-                                    handleCreateTicket(values, resetForm, setIsLoading, navigation, toastRef, setCreateTicket, setData);
-                                }
-                                }
-                            >
-                                {({ handleChange, handleBlur, handleSubmit, values, errors, touched }) => (
-                                    <View style={styles.form}>
-                                        <Text style={TextStyle(theme).startText}>Subject</Text>
-                                        <View style={styles.spaceVerticalSmall} />
-                                        <TextInput
-                                            style={TextStyle(theme).input}
-                                            onChangeText={handleChange('subject')}
-                                            onBlur={handleBlur('subject')}
-                                            value={values.subject}
-                                            selectionColor="#ffdd55"
-                                        />
-                                        {touched.subject && errors.subject && (
-                                            <Text style={TextStyle(theme).error}>{errors.subject}</Text>
-                                        )}
-                                        <Text style={TextStyle(theme).startText}>Message</Text>
-
-                                        <TextInput
-                                            style={TextStyle(theme).input}
-                                            onChangeText={handleChange('message')}
-                                            onBlur={handleBlur('message')}
-                                            value={values.message}
-                                            selectionColor="#ffdd55"
-                                        />
-                                        {touched.message && errors.message && (
-                                            <Text style={TextStyle(theme).error}>{errors.message}</Text>
-                                        )}
-
-                                        <View style={styles.rowButton}>
-                                            <CancelButton
-                                                onPress={() => setCreateTicket(false)}
-                                                title="Close"
+                            <View style={styles.form}>
+                                <Formik
+                                    initialValues={{ subject: '', message: '' }}
+                                    validationSchema={createTicketValidationSchema}
+                                    onSubmit={(values, { resetForm }) => {
+                                        console.log('Formik onSubmit called with:', values);
+                                        handleCreateTicket(values, resetForm, setIsLoading, navigation, toastRef, setCreateTicket, setData, setTicketIds);
+                                    }
+                                    }
+                                >
+                                    {({ handleChange, handleBlur, handleSubmit, values, errors, touched }) => (
+                                        <View style={styles.form}>
+                                            <Text style={TextStyle(theme).startText}>Subject</Text>
+                                            <View style={styles.spaceVerticalSmall} />
+                                            <TextInput
+                                                style={TextStyle(theme).input}
+                                                onChangeText={handleChange('subject')}
+                                                onBlur={handleBlur('subject')}
+                                                value={values.subject}
+                                                selectionColor="#ffdd55"
                                             />
+                                            {touched.subject && errors.subject && (
+                                                <Text style={TextStyle(theme).error}>{errors.subject}</Text>
+                                            )}
+                                            <Text style={TextStyle(theme).startText}>Message</Text>
 
-                                            <SubmitButton
-                                                onPress={() => {
-                                                    handleSubmit();
-                                                }}
-                                                title="Submit"
+                                            <TextInput
+                                                style={TextStyle(theme).input}
+                                                onChangeText={handleChange('message')}
+                                                onBlur={handleBlur('message')}
+                                                value={values.message}
+                                                selectionColor="#ffdd55"
                                             />
+                                            {touched.message && errors.message && (
+                                                <Text style={TextStyle(theme).error}>{errors.message}</Text>
+                                            )}
+
+                                            <View style={styles.rowButton}>
+                                                <CancelButton
+                                                    onPress={() => setCreateTicket(false)}
+                                                    title="Close"
+                                                />
+
+                                                <SubmitButton
+                                                    onPress={() => {
+                                                        handleSubmit();
+                                                    }}
+                                                    title="Submit"
+                                                />
+                                            </View>
                                         </View>
-                                    </View>
-                                )}
-                            </Formik>
-                        </View>
-                    </Animated.View>
-                </View>
+                                    )}
+                                </Formik>
+                            </View>
+                        </Animated.View>
+                    </View>
+                </KeyboardAvoidingView>
             </Modal>
 
             {
@@ -485,7 +460,6 @@ export default function Incoming() {
         </SafeAreaView>
     );
 }
-
 
 const styles = StyleSheet.create({
     rowButton: {
@@ -575,7 +549,6 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         elevation: 5
     },
-
     startText: {
         color: '#000',
         fontWeight: '300',
@@ -584,8 +557,6 @@ const styles = StyleSheet.create({
         fontFamily: 'DMSans-Regular',
         textAlign: 'left'
     },
-
-
 
     statusBg: {
         backgroundColor: '#40BF6A1A',
@@ -615,7 +586,6 @@ const styles = StyleSheet.create({
         paddingVertical: 6,
         borderWidth: 1
     },
-
 
     subTitleBg: {
         width: screenWidth * 0.45,
@@ -648,8 +618,6 @@ const styles = StyleSheet.create({
         marginLeft: 15,
         marginRight: 40,
     },
-
-
 
     iconStyle: {
         width: 50,
@@ -769,7 +737,6 @@ const styles = StyleSheet.create({
         zIndex: 1, // Ensures content is above the background
         paddingVertical: 20,
     },
-
 
     background: {
         flex: 1,

@@ -42,7 +42,8 @@ export const handleForgetPassword = async (values, setLoading, handleResetFormSt
   } catch (error) {
     setLoading(false);
     if (error instanceof UnauthorisedException) {
-      toastRef.current?.show(error.message, 'error', 400);
+      return;
+      //toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof NotFoundException) {
       toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof ServerException) {
@@ -93,7 +94,8 @@ export const handleResetPassword = async (values, resetForm, setLoading, navigat
   } catch (error) {
     setLoading(false);
     if (error instanceof UnauthorisedException) {
-      toastRef.current?.show(error.message, 'error', 400);
+      return;
+    //  toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof BadRequestException) {
       const errorMessage = error.data?.error || error.message || 'Bad Request';
       console.log('Final Error Message:', errorMessage);

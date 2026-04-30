@@ -1,4 +1,4 @@
-import { View, Text, Modal, StatusBar, SafeAreaView, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
+import { View, Text, Modal, StatusBar, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import TextStyle from '../../styles/TextStyle/textStyle';
 import { useTheme } from '../../context/ThemeProvider';
@@ -14,6 +14,7 @@ import { ReqWallet } from '../../utils/validate';
 import { handleCoinList } from '../reqWallet/reqWalletController';
 import { handleCardDetails, handleRequestCard } from './cardController';
 import { SelectList } from 'react-native-dropdown-select-list';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
@@ -38,10 +39,6 @@ export default function RequestCard() {
         }, [])
     );
 
-
-
-
-
     const cardOptions = cardData.length
         ? cardData.map((item) => ({
             key: item.id,
@@ -49,8 +46,6 @@ export default function RequestCard() {
             label: item.type
         }))
         : [{ key: '0', label: 'No Card found', value: '0' }];
-
-
 
     useEffect(() => {
         const backAction = () => {
@@ -117,9 +112,7 @@ export default function RequestCard() {
                     />
                 </View>
 
-
                 <View style={styles.spaceVertical} />
-
 
                 <View style={{ justifyContent: 'center', flexDirection: 'row', alignItems: 'center' }}>
                     <CancelButton
@@ -131,8 +124,6 @@ export default function RequestCard() {
                     />
                     <View style={styles.spaceWidth} />
                     <View style={styles.spaceWidth} />
-
-
 
                     <SubmitButton
                         onPress={() => {
@@ -146,7 +137,6 @@ export default function RequestCard() {
                     />
 
                 </View>
-
 
             </View>
             {!isLoading && (
@@ -569,6 +559,5 @@ const styles = StyleSheet.create({
         color: "#000",
         fontWeight: "bold",
     },
-
 
 });

@@ -293,42 +293,97 @@ const TBUValidationSchema = Yup.object().shape({
     .required('Username is required.'),
 });
 
+
+
+
 const profileValidationSchemaStepOne = Yup.object().shape({
-  firstname: Yup.string().required('First name is required.'),
-  lastname: Yup.string().required('Last name is required.'),
+
+  firstname: Yup.string()
+    .matches(/^[A-Za-z ]+$/, 'First name must contain only letters and spaces')
+    .max(191, 'First name must be at most 191 characters')
+    .required('First name is required'),
+
+  lastname: Yup.string()
+    .matches(/^[A-Za-z ]+$/, 'Last name must contain only letters and spaces')
+    .max(191, 'Last name must be at most 191 characters')
+    .required('Last name is required'),
+
   dob: Yup.date()
     .nullable()
     .required('Date of birth is required.')
     .max(new Date(new Date().setFullYear(new Date().getFullYear() - 18)), "You must be at least 18 years old."),
+
+
   phoneNum: Yup.string()
     .matches(/^\d{10,20}$/, 'Phone number must be between 10 to 20 digits')
     .required('Phone number is required'),
+
   idType: Yup.string().required('ID type is required.'),
+
   idNum: Yup.string().required('ID number is required.'),
+
   countryResidence: Yup.string().required("Country of Residence is required."),
   countryCitizenship: Yup.string().required('Country of Citizenship is required.'),
+
+  homePhone: Yup.string()
+    .matches(/^\d{10,20}$/, 'Home phone must be between 10 to 20 digits')
+    .nullable()
+    .notRequired(),
+
+  officePhone: Yup.string()
+    .matches(/^\d{10,20}$/, 'Office phone must be between 10 to 20 digits')
+    .nullable()
+    .notRequired(),
+
+
+  fax: Yup.string()
+    .matches(/^\d{10,20}$/, 'Fax must be between 10 to 20 digits')
+    .nullable()
+    .notRequired(),
+
 
 });
 
 const profileValidationSchemaStepTwo = Yup.object().shape({
 
-  ownerFullname: Yup.string().required('Full name is required.'),
+  ownerFullname: Yup.string()
+    .matches(/^[A-Za-z\s]+$/, 'Owner full name must contain only letters and spaces')
+    .min(1, 'Owner full name must be at least 1 character')
+    .max(191, 'Owner full name must be at most 191 characters')
+    .required('Owner full name is required'),
+
   ownerDob: Yup.date()
     .nullable()
     .required('Date of birth is required.')
     .max(new Date(new Date().setFullYear(new Date().getFullYear() - 18)), "You must be at least 18 years old."),
   ownerIdtype: Yup.string().required('ID type is required.'),
   ownerIdNum: Yup.string().required('ID Number is required.'),
-  ownerRelationship: Yup.string().required('Relationship is required.'),
+  ownerRelationship: Yup.string()
+    .matches(/^[A-Za-z\s]+$/, 'Relationship must contain only letters and spaces')
+    .min(1, 'Relationship must be at least 1 character')
+    .max(191, 'Relationship must be at most 191 characters')
+    .required('Relationship is required'),
   ownerPhoneNum: Yup.string()
     .matches(/^\d{10,20}$/, 'Phone number must be between 10 to 20 digits')
     .required('Phone number is required'),
-  ownerAddress: Yup.string().required('Address is required.'),
+  ownerAddress: Yup.string()
+    .trim()
+    .min(2, 'Owner address must be at least 2 characters')
+    .max(191, 'Owner address must be at most 191 characters')
+    .required('Owner address is required'),
 });
 
 const profileValidationSchemaStepThree = Yup.object().shape({
 
-  addressOne: Yup.string().required('Address Line 1 is required.'),
+  addressOne: Yup.string()
+    .min(2, 'Address line 1 must be at least 2 characters')
+    .max(191, 'Address line 1 must be at most 191 characters')
+    .required('Address line 1 is required'),
+
+  addressTwo: Yup.string()
+    .max(191, 'Address line 2 must be at most 191 characters')
+    .nullable(),
+
   city: Yup.string().required('City is required.'),
   state: Yup.string().required('State/Province/Region is required.'),
   zipcode: Yup.string()
@@ -340,11 +395,22 @@ const profileValidationSchemaStepThree = Yup.object().shape({
 
 const profileValidationSchemaStepFour = Yup.object().shape({
 
-  mailingName: Yup.string().required('Name is required.'),
+  mailingName: Yup.string()
+  .trim()
+  .matches(/^[A-Za-z\s]+$/, 'Mailing name must contain only letters and spaces')
+  .min(1, 'Mailing name must be at least 1 character')
+  .max(191, 'Mailing name must be at most 191 characters')
+  .required('Mailing name is required'),
   mailingPhoneNum: Yup.string()
     .matches(/^\d{10,20}$/, 'Phone number must be between 10 to 20 digits')
     .required('Phone number is required'),
-  mailingAddressOne: Yup.string().required('Address is required.'),
+  mailingAddressOne: Yup.string()
+    .min(2, 'Mailing address must be at least 2 characters')
+    .max(191, 'Mailing address must be at most 191 characters')
+    .required('Mailing address is required'),
+  mailingAddressTwo: Yup.string()
+    .max(191, 'Address line 2 must be at most 191 characters')
+    .nullable(),
   mailingCity: Yup.string().required('City is required.'),
   mailingState: Yup.string().required('State/Province/Region is required.'),
   mailingZipcode: Yup.string()
@@ -457,7 +523,7 @@ const resetPasswordValidationSchema = Yup.object().shape({
 
 export {
   TBAValidationSchema, TBUValidationSchema, IWTValidationSchemaStepOne, ReqWallet,
-  OWTValidationSchema, ReqAccountPersonal,ReqAccountCorporate,
+  OWTValidationSchema, ReqAccountPersonal, ReqAccountCorporate,
   profileValidationSchemaStepOne, profileValidationSchemaStepTwo, profileValidationSchemaStepThree,
   profileValidationSchemaStepFour, TwoFAValidationSchema, kycValidationSchema, createTicketValidationSchema,
   login2FAValidationSchema, securityQuestionSchema, ChangePasswordValidationSchema, registerValidationSchema,

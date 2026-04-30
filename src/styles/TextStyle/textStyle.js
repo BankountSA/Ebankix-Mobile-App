@@ -55,9 +55,19 @@ const TextStyle = (theme) => StyleSheet.create({
     fontFamily: 'DMSans-Regular',
     paddingBottom: 5
   },
+  chatBoxText: {
+    color: theme.text.subHeading, // Adjust based on theme
+    fontSize: 11,
+    fontFamily: 'DMSans-Regular',
+    paddingBottom: 5,
+    flexShrink: 1, // Helps prevent overflow
+
+  },
   chatUserText: {
     color: theme.text.buttonText, // Adjust based on theme
-    fontSize: 13,
+    fontSize: 11,
+    flexShrink: 1, // Helps prevent overflow
+
     fontFamily: 'DMSans-Regular',
 
   },
@@ -122,9 +132,16 @@ const TextStyle = (theme) => StyleSheet.create({
   hint: {
     fontSize: wp('3.5%'),
     fontWeight: '600',
+    textAlign:'justify',
     color: theme.text.subHeading, // Adjust based on theme
     fontFamily: 'DMSans-Regular',
    
+  },
+  fingerprintCancel: {
+    fontSize: wp('3.5%'),
+    color: theme.fingerprintCancel, // Adjust based on theme
+    fontFamily: 'DMSans-Medium',
+  
   },
   containerText: {
     fontSize: 14,
@@ -143,9 +160,9 @@ const TextStyle = (theme) => StyleSheet.create({
   },
   selectedText: {
     color: theme.text.heading,
-    fontWeight: '900',
-    fontFamily: 'DMSans-bold',
-    fontSize: 11,
+   // fontWeight: '900',
+    fontFamily: 'DMSans-Bold',
+    fontSize: 10,
 
 
   },
@@ -166,12 +183,14 @@ const TextStyle = (theme) => StyleSheet.create({
     color: theme.text.buttonText,
     fontFamily: 'DMSans-Regular',
   },
+  
   innerDropdownText: {
-    color: theme.text.heading,
+    color: theme.text.subHeading,
     fontFamily: 'DMSans-Regular',
-    fontSize: wp('3%'),
-
+    fontSize: wp('3.5%'),
   },
+
+
   titleOnboard: {
     fontFamily: 'DMSans-SemiBold',
     fontSize: wp('8%'),
@@ -267,6 +286,13 @@ const TextStyle = (theme) => StyleSheet.create({
     borderRadius: 8,
     marginBottom: 16,
     paddingLeft: 12,
+    color: theme.text.heading, 
+    fontSize: wp('3.5%'),
+    fontFamily: 'DMSans-Regular',
+    
+  },
+  subFingerprintHeading: {
+
     color: theme.text.heading, 
     fontSize: wp('3.5%'),
     fontFamily: 'DMSans-Regular',
@@ -409,7 +435,7 @@ const TextStyle = (theme) => StyleSheet.create({
   },
   buttonCancel: {
     fontSize: 15,
-    color: theme.text.codeRoute,
+    color: theme.text.fingerprint,
     fontFamily: 'DMSans-Medium',
   },
   resetCancel: {

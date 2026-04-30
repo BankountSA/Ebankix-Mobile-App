@@ -52,7 +52,8 @@ export const handleCardDetails = async (setLoading, setUserDatas, setCardData, t
     setLoading(false);
 
     if (error instanceof UnauthorisedException) {
-      toastRef.current?.show(error.message, 'error', 400);
+      return;
+     // toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof NotFoundException) {
       toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof ServerException) {
@@ -102,7 +103,9 @@ export const handleRequestCard = async ({ cardtype }, setLoading, toastRef, navi
     setLoading(false);
 
     if (error instanceof UnauthorisedException) {
-      toastRef.current?.show(error.message, 'error', 400);
+     return;
+     
+      // toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof NotFoundException) {
       toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof ServerException) {
@@ -149,7 +152,8 @@ export const handleCardList = async (setLoading, setData, toastRef) => {
     setLoading(false);
 
     if (error instanceof UnauthorisedException) {
-      toastRef.current?.show(error.message, 'error', 400);
+     return;
+      // toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof NotFoundException) {
       toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof ServerException) {

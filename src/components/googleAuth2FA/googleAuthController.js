@@ -3,7 +3,6 @@ import { TwoFAEnableGoogleAPI, GenerateSecretKeyAPI } from '../../api_service/se
 import { GoogleSecretKeyResponse } from '../../model/google2FA/secretKeyModel';
 import { GoogleTfaVerifyResponse } from '../../model/google2FA/enableGoogle';
 import { getUserData, setUserData } from '../../utils/storage';
-import { EnableGoogleErrorResponse } from '../../model/google2FA/EnableGoogleErrorModel';
 
 export const handleGoogleAuthKey = async (setData, setLoading,  toastRef) => {
     console.log('handleGoogleAuthKey called with:');
@@ -11,9 +10,7 @@ export const handleGoogleAuthKey = async (setData, setLoading,  toastRef) => {
 
     try {
         const response = await GenerateSecretKeyAPI.secretKey();
-
         console.log('GoogleAuthKey api response:', response); 
-
         console.log('Response Data:', response.data);
         console.log('Success here is:', response.data.success);
 
@@ -22,14 +19,14 @@ export const handleGoogleAuthKey = async (setData, setLoading,  toastRef) => {
             const parsedResponse = GoogleSecretKeyResponse.fromJson(response.data);
             console.log('Parsed Response:', parsedResponse);
             setData(parsedResponse.data);
-
         }
 
     } catch (error) {
         setLoading(false);
 
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+          return;
+            //toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {
@@ -95,7 +92,8 @@ export const handleEnableGoogle2FA = async (values, resetForm, setLoading, navig
       setLoading(false);
   
       if (error instanceof UnauthorisedException) {
-        toastRef.current?.show(error.message, 'error', 400);
+        return;
+        //toastRef.current?.show(error.message, 'error', 400);
       } else if (error instanceof BadRequestException) {
         const errorMessage = error.data?.error || error.message || 'Bad Request';
         console.log('Final Error Message:', errorMessage);

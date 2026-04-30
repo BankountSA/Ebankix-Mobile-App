@@ -2,33 +2,27 @@ import { createMaterialTopTabNavigator } from '@react-navigation/material-top-ta
 import { useTheme } from '../../context/ThemeProvider'; // Assuming this is where the theme is coming from
 import TextStyle from '../../styles/TextStyle/textStyle';
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StatusBar, SafeAreaView, Dimensions, TouchableOpacity, StyleSheet, ScrollView, BackHandler } from 'react-native';
+import { View, Text, StatusBar, Dimensions, TouchableOpacity, StyleSheet, ScrollView, BackHandler } from 'react-native';
 import LightBackIcon from '../../styles/commonSVG/light/lightBack';
 import DarkBackIcon from '../../styles/commonSVG/dark/darkBack';
 import { useNavigation } from '@react-navigation/native';
 import Incoming from './incoming/incomingView';
 import Outgoing from './outgoing/outgoingView';
-
+import Loader from '../../utils/loader';
+import ToastNotification from '../../utils/toast/toastNotification';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const Tab = createMaterialTopTabNavigator();
-
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
-
-
 export default function Support() {
-
 
   const { theme, isLightTheme } = useTheme(); // Access theme here
   const [isLoading, setIsLoading] = useState(false);
   const navigation = useNavigation();
-
-
-
-
+  const toastRef = useRef(null);
 
   useEffect(() => {
     const backAction = () => {
@@ -41,14 +35,15 @@ export default function Support() {
     return () => backHandler.remove();
   }, [navigation]);
 
-
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
       <StatusBar
         backgroundColor={theme.background}
         barStyle={isLightTheme ? 'dark-content' : 'light-content'}
       />
+      <Loader visible={isLoading} />
+
+      <ToastNotification ref={toastRef} />
       <View style={styles.Container}>
         <View style={styles.header}>
           <TouchableOpacity
@@ -101,10 +96,8 @@ export default function Support() {
 
     </SafeAreaView>
 
-
   );
 }
-
 
 const styles = StyleSheet.create({
 
@@ -128,9 +121,9 @@ const styles = StyleSheet.create({
   backIcon: {
     position: 'absolute',
     left: 6,
-    zIndex: 100,  
+    zIndex: 100,
   },
- 
+
   Container: { flex: 1, padding: 15 },
   endRow: {
     flex: 1,

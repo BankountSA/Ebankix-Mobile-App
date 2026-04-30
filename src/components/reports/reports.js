@@ -2,7 +2,7 @@ import { createMaterialTopTabNavigator } from '@react-navigation/material-top-ta
 import { useTheme } from '../../context/ThemeProvider'; // Assuming this is where the theme is coming from
 import TextStyle from '../../styles/TextStyle/textStyle';
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StatusBar, SafeAreaView, Dimensions, TouchableOpacity, StyleSheet, ScrollView, BackHandler } from 'react-native';
+import { View, Text, StatusBar, Dimensions, TouchableOpacity, StyleSheet, ScrollView, BackHandler } from 'react-native';
 import LightBackIcon from '../../styles/commonSVG/light/lightBack';
 import DarkBackIcon from '../../styles/commonSVG/dark/darkBack';
 import { useNavigation } from '@react-navigation/native';
@@ -11,23 +11,18 @@ import { ScaledSheet, scale, moderateScale, verticalScale } from 'react-native-s
 import specificAcc from './specificAcc/specificAcc';
 import AllAccountTransaction from './allAcc/allAccTransaction';
 import AllAccountBalance from './accBalance/accBalance';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const Tab = createMaterialTopTabNavigator();
-
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
-
-
 export default function Reports() {
-
 
   const { theme, isLightTheme } = useTheme(); // Access theme here
   const [isLoading, setIsLoading] = useState(false);
   const navigation = useNavigation();
-
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
@@ -35,8 +30,6 @@ export default function Reports() {
         backgroundColor={theme.background}
         barStyle={isLightTheme ? 'dark-content' : 'light-content'}
       />
-
-
       <View style={styles.Container}>
         <View style={styles.header}>
           <TouchableOpacity
@@ -45,6 +38,8 @@ export default function Reports() {
           >
             {isLightTheme ? <LightBackIcon /> : <DarkBackIcon />}
           </TouchableOpacity>
+          <View style={styles.spaceDouble} />
+
           <Text style={TextStyle(theme).title}>Accounts Transaction Details</Text>
         </View>
 
@@ -101,10 +96,8 @@ export default function Reports() {
 
     </SafeAreaView>
 
-
   );
 }
-
 
 const styles = StyleSheet.create({
 

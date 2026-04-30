@@ -1,4 +1,4 @@
-import { View, Text, Modal, StatusBar, SafeAreaView, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
+import { View, Text, Modal, StatusBar, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import TextStyle from '../../../styles/TextStyle/textStyle';
 import { useTheme } from '../../../context/ThemeProvider';
@@ -13,13 +13,12 @@ import DropdownIcon from '../../../styles/commonSVG/dropdown/dropdownIcon';
 import { handleGetAccountDetails } from './transferCFController';
 import { Formik } from 'formik';
 import { TBAValidationSchema } from '../../../utils/validate';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
 export default function CFTView() {
-
 
     const navigation = useNavigation(); // Initialize navigation
 
@@ -33,15 +32,11 @@ export default function CFTView() {
     const [selectedAccount, setSelectedAccount] = useState(null);
     const [fieldToUpdate, setFieldToUpdate] = useState(null);
 
-
-
     useFocusEffect(
         useCallback(() => {
-            handleGetAccountDetails(setIsLoading, setAccData, setOtherData);
+            handleGetAccountDetails(setIsLoading, setAccData, setOtherData, toastRef);
         }, [])
     );
-
-
 
     const accDebitOptions = accData.length
         ? accData.map((item) => ({
@@ -62,8 +57,6 @@ export default function CFTView() {
             accType: item.corporateAccType ? item.corporateAccType : item.accountType
         }))
         : [{ id: '0', label: 'No accounts found' }];
-
-
 
     useEffect(() => {
         const backAction = () => {
@@ -91,10 +84,14 @@ export default function CFTView() {
                     <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backIcon}>
                         {isLightTheme ? <LightBackIcon /> : <DarkBackIcon />}
                     </TouchableOpacity>
+                    <View style={styles.space} />
+
                     <Text style={TextStyle(theme).title}>Card Funding Transfer</Text>
                 </View>
                 <View style={styles.spaceVerticalSmall}></View>
-                <Formik
+                <Text style={TextStyle(theme).noRecord}>Coming soon ....</Text>
+
+                {/* <Formik
                     initialValues={{ debitAccount: '', creditAccount: '', amountToTransfer: '', description: '' }}
                     validationSchema={TBAValidationSchema}
                     onSubmit={(values, { resetForm }) => {
@@ -171,7 +168,6 @@ export default function CFTView() {
                                 keyboardType='numeric'
                             />
 
-
                             {touched.amountToTransfer && errors.amountToTransfer && (
                                 <Text style={TextStyle(theme).error}>{errors.amountToTransfer}</Text>
                             )}
@@ -187,8 +183,6 @@ export default function CFTView() {
                                 selectionColor="#ffdd55"
                             />
 
-
-
                             <View style={styles.spaceVerticalSmall}></View>
 
                             <View style={styles.rowButton}>
@@ -198,7 +192,6 @@ export default function CFTView() {
                                     title="Cancel" />
                                 <View style={styles.space} />
                                 <View style={styles.space} />
-
 
                                 <SubmitButton
                                     onPress={
@@ -213,7 +206,6 @@ export default function CFTView() {
 
                             </View>
 
-                            {/* Account Selection Modal */}
                             <Modal visible={isDropdownVisible} transparent animationType="fade">
                                 <TouchableOpacity style={styles.modalOverlay} onPress={() => setIsDropdownVisible(false)}>
                                     <View style={styles.modalContent}>
@@ -276,7 +268,7 @@ export default function CFTView() {
                             </Modal>
                         </ScrollView>
                     )}
-                </Formik>
+                </Formik> */}
             </View>
             {!isLoading && (
                 <View></View>
@@ -284,7 +276,6 @@ export default function CFTView() {
         </SafeAreaView>
     );
 }
-
 
 const styles = StyleSheet.create({
     header: {
@@ -296,7 +287,7 @@ const styles = StyleSheet.create({
     },
     backIcon: {
         position: 'absolute',
-        left: 6,
+        left: 0,
         zIndex: 100,  
       },
 
@@ -684,6 +675,5 @@ const styles = StyleSheet.create({
         color: "#000",
         fontWeight: "bold",
     },
-
 
 });

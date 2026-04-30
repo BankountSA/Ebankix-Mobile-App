@@ -1,4 +1,4 @@
-import { View, Text, Modal, StatusBar, SafeAreaView, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
+import { View, Text, Modal, StatusBar, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler, Platform, KeyboardAvoidingView } from 'react-native';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import TextStyle from '../../../styles/TextStyle/textStyle';
 import { useTheme } from '../../../context/ThemeProvider';
@@ -13,19 +13,19 @@ import DropdownIcon from '../../../styles/commonSVG/dropdown/dropdownIcon';
 import { Formik } from 'formik';
 import { TBAValidationSchema, TBUValidationSchema } from '../../../utils/validate';
 import UploadIcon from '../../../styles/commonSVG/kyc/upload';
-import { fetchTransactionFeeDebounced, handleGetDebitAccountDetail, handleTbuRequest } from './tbuController';
+import { fetchTransactionFeeDebounced, handleGetDebitAccountDetail, handleOtpRequest, handleSendTBU, handleTbuRequest } from './tbuController';
 import FilePickerBottomSheet from '../../../utils/fileUpload';
 import ProofImageModal from '../../../utils/viewImage';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
 export default function TBUView({ route }) {
-    const { isPickingMedia } = route.params; // Extract isPickingMedia from params
+    const { isPickingMedia } = route.params;
 
     const { theme, isLightTheme } = useTheme();
-    const navigation = useNavigation(); // Initialize navigation
+    const navigation = useNavigation();
     const [isLoading, setIsLoading] = useState(false);
     const [accData, setAccData] = useState([]);
     const [otherData, setOtherData] = useState([]);
@@ -36,17 +36,40 @@ export default function TBUView({ route }) {
     const [fieldToUpdate, setFieldToUpdate] = useState(null);
     const [transactionFee, setTransactionFee] = useState(null);
     const [convertedAmount, setConvertedAmount] = useState(null);
+    const [otpField, setOtpField] = useState(false);
+
+    const [currencyOne, setCurrencyOne] = useState(null);
+    const [currencyTwo, setCurrencyTwo] = useState(null);
+    const [exchangeRate, setExchangeRate] = useState(null);
+
     const [feeError, setFeeError] = useState(null);
     const [isSheetVisible, setSheetVisible] = useState(false);
     const [selectedFieldName, setSelectedFieldName] = useState(null);
     const [isImageModalVisible, setImageModalVisible] = useState(false);
     const [selectedImage, setSelectedImage] = useState(null);
 
+    useFocusEffect(
+        useCallback(() => {
+            let isActive = true;
 
+            const fetchData = async () => {
+                if (!isActive) return;
+
+                await handleGetDebitAccountDetail(setIsLoading, setAccData, toastRef);
+
+                await handleOtpRequest(setIsLoading, toastRef, setOtpField);
+            };
+
+            fetchData();
+
+            return () => {
+                isActive = false;
+            };
+        }, [])
+    );
 
     useFocusEffect(
         useCallback(() => {
-            handleGetDebitAccountDetail(setIsLoading, setAccData);
         }, [])
     );
     const accDebitOptions = accData.length
@@ -59,20 +82,18 @@ export default function TBUView({ route }) {
         }))
         : [{ id: '0', accountNumber: 'No accounts found', balance: '', accType: '', value: '' }];
 
+    const openImageModal = (imageUri) => {
+        console.log("Opening Image Modal with URI:", imageUri);
 
+        if (!imageUri) {
+            console.log("Error: No image URI provided.");
+            return;
+        }
+        const formattedUri = imageUri.startsWith("http") ? { uri: imageUri } : { uri: `file://${imageUri}` };
 
-        const openImageModal = (imageUri) => {
-            console.log("Opening Image Modal with URI:", imageUri);
-    
-            if (!imageUri) {
-                console.error("Error: No image URI provided.");
-                return;
-            }
-            const formattedUri = imageUri.startsWith("http") ? { uri: imageUri } : { uri: `file://${imageUri}` };
-    
-            setSelectedImage(formattedUri);
-            setImageModalVisible(true);
-        };
+        setSelectedImage(formattedUri);
+        setImageModalVisible(true);
+    };
 
     useEffect(() => {
         const backAction = () => {
@@ -84,8 +105,6 @@ export default function TBUView({ route }) {
 
         return () => backHandler.remove();
     }, [navigation]);
-
-
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
@@ -102,22 +121,36 @@ export default function TBUView({ route }) {
                     <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backIcon}>
                         {isLightTheme ? <LightBackIcon /> : <DarkBackIcon />}
                     </TouchableOpacity>
+                    <View style={styles.space} />
+
                     <Text style={TextStyle(theme).title}>Transfer Between Users</Text>
                 </View>
-                <View style={styles.spaceVerticalSmall}></View>
-                <Formik
-                    initialValues={{ debitAccount: '', creditAccount: '', username: '', amountToTransfer: '', support_doc: '', description:'' }}
-                    validationSchema={TBUValidationSchema}
-                    onSubmit={(values, { resetForm }) => {
+            </View>
+            {/* <View style={styles.spaceVerticalSmall}></View> */}
+            <Formik
+                initialValues={{ debitAccount: '', creditAccount: '', username: '', amountToTransfer: '', support_doc: '', description: '', otp: '' }}
+                validationSchema={TBUValidationSchema}
+                onSubmit={(values, { resetForm }) => {
 
-                        console.log("Submitting with values:", values);
-                        handleTbuRequest(values, resetForm, setIsLoading, navigation, toastRef);
-                        console.log("Submitting with values...............");
+                    console.log("Submitting with values:", values);
+                    handleTbuRequest(values, resetForm, setIsLoading, navigation, toastRef);
+                    console.log("Submitting with values...............");
 
-                    }}                >
-                    {({ handleChange, handleBlur, handleSubmit, resetForm, values, errors, touched, setFieldValue }) => (
-                        <ScrollView showsVerticalScrollIndicator={false}>
+                }}                >
+                {({ handleChange, handleBlur, handleSubmit, resetForm, values, errors, touched, setFieldValue }) => (
+                    <KeyboardAvoidingView
+                        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                        style={{ flex: 1 }}
+                        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
 
+                    >
+
+                        <ScrollView
+
+                            showsVerticalScrollIndicator={false}
+                            keyboardShouldPersistTaps="handled"
+                            contentContainerStyle={{ paddingBottom: 50, paddingHorizontal: 15 }}
+                        >
 
                             <View style={{ justifyContent: 'center', padding: 2, alignItems: 'flex-start' }}>
                                 <Text style={TextStyle(theme).editProfileText}>Select Debit Account</Text>
@@ -168,8 +201,8 @@ export default function TBUView({ route }) {
                                 onBlur={handleBlur('username')}
                                 value={values.username}
                                 selectionColor="#ffdd55"
-                                    
-                                />
+
+                            />
                             {touched.username && errors.username && (
                                 <Text style={TextStyle(theme).error}>{errors.username}</Text>
                             )}
@@ -181,8 +214,8 @@ export default function TBUView({ route }) {
                                 onBlur={handleBlur('creditAccount')}
                                 value={values.creditAccount}
                                 selectionColor="#ffdd55"
-                                    
-                                />
+
+                            />
                             {touched.creditAccount && errors.creditAccount && (
                                 <Text style={TextStyle(theme).error}>{errors.creditAccount}</Text>
                             )}
@@ -199,7 +232,7 @@ export default function TBUView({ route }) {
                                     setConvertedAmount(null);
                                     setFeeError(null);
                                     if (values.debitAccount && values.creditAccount && text) {
-                                        fetchTransactionFeeDebounced(values.debitAccount, values.creditAccount, text, setTransactionFee, setConvertedAmount, setFeeError);
+                                        fetchTransactionFeeDebounced(values.debitAccount, values.creditAccount, text, setTransactionFee, setConvertedAmount, setExchangeRate, setCurrencyOne, setCurrencyTwo, setFeeError);
                                     }
                                 }}
                                 onBlur={handleBlur('amountToTransfer')}
@@ -211,16 +244,45 @@ export default function TBUView({ route }) {
                                 <Text style={TextStyle(theme).error}>{errors.amountToTransfer}</Text>
                             )}
 
-
-
-                            {values.amountToTransfer !== '' && (transactionFee !== null && transactionFee !== 0 && convertedAmount !== null && convertedAmount !== 0) && (
+                            {values.amountToTransfer !== '' && (
                                 <View style={{ flexDirection: 'column' }}>
-                                    <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
-                                        Transaction Fee: {transactionFee || '0.00'} {values.currency || ''}
-                                    </Text>
-                                    <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
-                                        Converted Amount: {convertedAmount || '0.00'} {values.currency || ''}
-                                    </Text>
+
+                                    {transactionFee !== 0 && transactionFee !== null && (
+                                        <View style={{ flexDirection: 'row' }}>
+                                            <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                Transaction Fee: {transactionFee}
+                                            </Text>
+                                            <View style={{ width: 5 }} />
+                                            <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                {currencyOne || ''}
+                                            </Text>
+                                        </View>
+                                    )}
+
+                                    {convertedAmount !== 0 && convertedAmount !== null && (
+                                        <View style={{ flexDirection: 'row' }}>
+                                            <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                Converted Amount: {convertedAmount}
+                                            </Text>
+                                            <View style={{ width: 5 }} />
+                                            <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                {currencyTwo || ''}
+                                            </Text>
+                                        </View>
+                                    )}
+
+                                    {exchangeRate !== 0 && exchangeRate !== null && (
+                                        <View style={{ flexDirection: 'row' }}>
+                                            <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                Exchange Rate: {exchangeRate ? exchangeRate : ''}
+                                            </Text>
+                                            <View style={{ width: 5 }} />
+                                            <Text style={[TextStyle(theme).infoText, { color: 'green' }]}>
+                                                {currencyTwo || ''}
+                                            </Text>
+                                        </View>
+                                    )}
+
                                     <View style={styles.spaceVerticalSmall}></View>
 
                                 </View>
@@ -261,7 +323,7 @@ export default function TBUView({ route }) {
                                                     console.log("Opening Image Modal with URI:", values.support_doc.uri);
                                                     openImageModal(values.support_doc.uri);
                                                 } else {
-                                                    console.error("❌ Error: Invalid file object", values.support_doc);
+                                                    console.loh("❌ Error: Invalid file object", values.support_doc);
                                                 }
                                             }}
                                         >
@@ -299,12 +361,42 @@ export default function TBUView({ route }) {
                                     fieldName={selectedFieldName}
                                 />
 
-
                             </View>
 
                             <View style={styles.spaceVerticalSmall} />
                             <Text style={TextStyle(theme).startText}>(Allowed file extensions: pdf, jpeg, png, csv, doc. Maximum filesize: 5 MB)</Text>
                             <View style={styles.spaceVerticalSmall} />
+
+                            {otpField ?
+                                <>
+                                    <SubmitButton
+                                        onPress={
+
+                                            () => {
+                                                console.log('Submit button pressed!');
+                                                handleSendTBU(setIsLoading, toastRef)
+                                                console.log('pressing!!!');
+                                            }
+
+                                        } title="Send OTP" />
+                                    <View style={styles.spaceVerticalSmall}></View>
+                                    <Text style={TextStyle(theme).editProfileText}>Verification Code</Text>
+
+                                    <TextInput
+                                        style={[TextStyle(theme).input]}
+                                        onChangeText={(text) => {
+                                            const cleaned = text.replace(/[^0-9]/g, '').slice(0, 6);
+                                            handleChange('otp')(cleaned);
+                                        }}
+                                        placeholder='Enter the Code'
+                                        keyboardType='numeric'
+                                        onBlur={handleBlur('otp')}
+                                        value={values.otp}
+                                        selectionColor="#ffdd55"
+                                    />
+
+                                </> : null
+                            }
 
                             <View style={styles.rowButton}>
 
@@ -316,25 +408,20 @@ export default function TBUView({ route }) {
                                 <View style={styles.space} />
                                 <View style={styles.space} />
 
-
                                 <SubmitButton
                                     onPress={
-
                                         () => {
-                                            console.log('Submit button pressed!'); // ✅ Check if button press is detected
+                                            console.log('Submit button pressed!');
                                             handleSubmit();
                                             console.log('pressing!!!');
                                         }
 
                                     } title="Submit" />
 
-
                             </View>
 
                             <View style={styles.spaceVerticalLarge} />
                             <View style={styles.spaceVerticalLarge} />
-                       
-
 
                             <Modal visible={isDropdownVisible} transparent animationType="fade">
                                 <TouchableOpacity style={styles.modalOverlay} onPress={() => setIsDropdownVisible(false)}>
@@ -346,12 +433,11 @@ export default function TBUView({ route }) {
                                                 <TouchableOpacity
                                                     style={styles.modalItem}
                                                     onPress={() => {
-                                                        if (item.id !== '0') setFieldValue(fieldToUpdate, item.value); // Store only accountNumber
+                                                        if (item.id !== '0') setFieldValue(fieldToUpdate, item.value);
                                                         setIsDropdownVisible(false);
                                                     }}
                                                 >
                                                     <View style={{ flexDirection: 'column' }}>
-                                                        {/* Account Number */}
                                                         <Text style={styles.modalText}>{item.accountNumber}</Text>
 
                                                         <Text style={[styles.modalTextSmall, { color: 'gray' }]}>{item.balance}</Text>
@@ -367,36 +453,37 @@ export default function TBUView({ route }) {
                             </Modal>
 
                         </ScrollView>
-                    )}
-                </Formik>
+                    </KeyboardAvoidingView>
 
-                {isImageModalVisible && selectedImage && (
-                    <Modal visible={isImageModalVisible} transparent animationType="fade">
-                        <View style={styles.modalOverlay}>
-                            <TouchableOpacity onPress={() => setImageModalVisible(false)} style={styles.closeButton}>
-                                <Text style={styles.closeText}>✕</Text>
-                            </TouchableOpacity>
-                            {selectedImage.uri ? (
-                                <Image
-                                    source={selectedImage}
-                                    style={styles.fullSizeImage}
-                                    resizeMode="contain"
-                                    onError={(error) => console.error("Image Load Error:", error)}
-                                />
-                            ) : (
-                                <Text style={styles.errorText}>Error loading image</Text>
-                            )}
-                        </View>
-                    </Modal>
                 )}
-            </View>
+            </Formik>
+
+            {isImageModalVisible && selectedImage && (
+                <Modal visible={isImageModalVisible} transparent animationType="fade">
+                    <View style={styles.modalOverlay}>
+                        <TouchableOpacity onPress={() => setImageModalVisible(false)} style={styles.closeButton}>
+                            <Text style={styles.closeText}>✕</Text>
+                        </TouchableOpacity>
+                        {selectedImage.uri ? (
+                            <Image
+                                source={selectedImage}
+                                style={styles.fullSizeImage}
+                                resizeMode="contain"
+                                onError={(error) => console.error("Image Load Error:", error)}
+                            />
+                        ) : (
+                            <Text style={styles.errorText}>Error loading image</Text>
+                        )}
+                    </View>
+                </Modal>
+            )}
+
             {!isLoading && (
                 <View></View>
             )}
         </SafeAreaView>
     );
 }
-
 
 const styles = StyleSheet.create({
     header: {
@@ -408,9 +495,9 @@ const styles = StyleSheet.create({
     },
     backIcon: {
         position: 'absolute',
-        left: 6,
-        zIndex: 100,  
-      },
+        left: 0,
+        zIndex: 100,
+    },
     uploadText: { color: "blue", fontSize: 16, textAlign: "center", marginTop: 20 },
     sheetContent: { padding: 20, alignItems: "center" },
     option: { fontSize: 18, marginVertical: 10 },
@@ -794,6 +881,5 @@ const styles = StyleSheet.create({
         color: "#000",
         fontWeight: "bold",
     },
-
 
 });

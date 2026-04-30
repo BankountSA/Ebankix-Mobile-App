@@ -1,7 +1,8 @@
 import { SupportTicketListAPI } from "../../api_service/service";
 import { TicketList } from "../../model/support/ticketList";
+import { NotFoundException, ServerException, UnauthorisedException } from "../../utils/exception";
 
-export const handleTicketList = async (type, setData, setFilteredData, setLoading, toastRef) => {
+export const handleTicketList = async (type, setData, setFilteredData, setLoading, toastRef, setTicketIds) => {
     console.log('handleTicketList called with:', type);
     setLoading(true);
 
@@ -19,16 +20,19 @@ export const handleTicketList = async (type, setData, setFilteredData, setLoadin
             const parsedResponse = TicketList.fromJson(response.data);
             console.log('Parsed Response:', parsedResponse);
             setData(parsedResponse.data || []);
+
+            if (Array.isArray(parsedResponse.data)) {
+                const ticketIds = parsedResponse.data.map(ticket => ticket.ticketId);
+                setTicketIds(ticketIds);      
+              }
             setFilteredData(parsedResponse.data || []);
         }
-
-        
-
     } catch (error) {
         setLoading(false);
 
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+            return;
+          //  toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {

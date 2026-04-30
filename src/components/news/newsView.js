@@ -1,4 +1,4 @@
-import { View, Text, StatusBar, SafeAreaView, Image, TouchableOpacity, useWindowDimensions, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
+import { View, Text, StatusBar, Image, TouchableOpacity, useWindowDimensions, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
 import React, { useState, useEffect, useRef } from 'react';
 import TextStyle from '../../styles/TextStyle/textStyle';
 import { useTheme } from '../../context/ThemeProvider';
@@ -6,45 +6,34 @@ import LightBackIcon from '../../styles/commonSVG/light/lightBack';
 import DarkBackIcon from '../../styles/commonSVG/dark/darkBack';
 import { useNavigation } from '@react-navigation/native'; // Import navigation
 import Loader from '../../utils/loader';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import NavigateIcon from '../../styles/commonSVG/transfer/navigate';
 
 import { handleNews } from './newsController';
 import RenderHTML from 'react-native-render-html';
-import { SharedElement } from 'react-navigation-shared-element';
+// import { SharedElement } from 'react-navigation-shared-element';
 import ShimmerPlaceholder from 'react-native-shimmer-placeholder';
 
-import { SharedTransition, withSpring } from 'react-native-reanimated';
-
+import ToastNotification from '../../utils/toast/toastNotification';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-const customTransition = SharedTransition.custom((values) => {
-    'worklet';
-    return {
-        height: withSpring(values.targetHeight),
-        width: withSpring(values.targetWidth),
-        originX: withSpring(values.targetOriginX),
-        originY: withSpring(values.targetOriginY),
-    };
-});
-
 export default function News() {
-
 
     const [data, setData] = useState([]);
     const { theme, isLightTheme } = useTheme();
     const navigation = useNavigation();
     const [isLoading, setIsLoading] = useState(false);
+    const toastRef = useRef(null);
 
     const { width } = useWindowDimensions();
-
 
     useEffect(() => {
         const fetchData = async () => {
             setIsLoading(true);
-            handleNews(setIsLoading, setData);
+            handleNews(setIsLoading, setData, toastRef);
         };
 
         fetchData();
@@ -66,14 +55,14 @@ export default function News() {
         return plainText.length > 20 ? plainText.substring(0, 20) + '.....' : plainText;
     };
 
-
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
             <StatusBar
                 backgroundColor={theme.background}
                 barStyle={isLightTheme ? 'dark-content' : 'light-content'}
             />
-            {/* <Loader visible={isLoading} /> */}
+
+            <ToastNotification ref={toastRef} />
             <View style={styles.fullPadding}>
                 <View style={styles.header}>
 
@@ -119,12 +108,9 @@ export default function News() {
                                             </View>
                                         </View>
 
-
-
                                     </Animated.View>
                                     <View style={styles.spaceVerticalSmall} />
                                 </View>
-
 
                             ) :
 
@@ -142,10 +128,8 @@ export default function News() {
                                                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                                                         <Animated.Image
                                                             source={{ uri: item.imageUpload }}
-
                                                             style={{ width: 80, height: 80 }}
                                                             sharedTransitionTag={`newsImage-${item.id}`}
-                                                            sharedTransitionStyle={customTransition} // add this to both elements on both screens
                                                         />
                                                         {/* <SharedElement id={`newsImage-${item.id}`}>
                                                             <Image
@@ -186,7 +170,6 @@ export default function News() {
     );
 }
 
-
 const styles = StyleSheet.create({
     shimmerBox: {
         width: 200,
@@ -212,14 +195,14 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        height: 40, // Set fixed height
+        height: 40, 
         position: 'relative',
     },
     backIcon: {
         position: 'absolute',
         left: 6,
-        zIndex: 100,  
-      },
+        zIndex: 100,
+    },
 
     background: {
         flex: 1,

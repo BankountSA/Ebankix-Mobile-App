@@ -2,7 +2,7 @@ import { AllAccountListAPI } from "../../../api_service/service";
 import { AccountResponse } from "../../../model/accountList/accountListModel";
 import { NotFoundException, ServerException, UnauthorisedException } from "../../../utils/exception";
 
-export const handleGetAccountDetails = async (setLoading, setAccData, setOtherData ) => {
+export const handleGetAccountDetails = async (setLoading, setAccData, setOtherData, toastRef ) => {
 
     console.log('handleGetAccountNum called with:');
     setLoading(true);
@@ -24,7 +24,8 @@ export const handleGetAccountDetails = async (setLoading, setAccData, setOtherDa
       setLoading(false);
   
       if (error instanceof UnauthorisedException) {
-        toastRef.current?.show(error.message, 'error', 400);
+        return;
+       // toastRef.current?.show(error.message, 'error', 400);
       } else if (error instanceof NotFoundException) {
         toastRef.current?.show(error.message, 'error', 400);
       } else if (error instanceof ServerException) {

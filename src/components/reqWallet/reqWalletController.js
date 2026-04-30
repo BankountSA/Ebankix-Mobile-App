@@ -25,7 +25,8 @@ export const handleCoinList = async (setLoading, setData, toastRef) => {
         setLoading(false);
 
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+           return;
+            // toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {
@@ -65,11 +66,11 @@ export const handleReqWallet = async (symbol, resetForm, setLoading, toastRef, n
         setLoading(false);
 
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+          return;
+            //  toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof BadRequestException) {
-            //const errorMessage = error.data;
             console.log('Final Error Message:', error.message);
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {

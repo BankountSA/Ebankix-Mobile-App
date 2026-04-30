@@ -48,12 +48,12 @@ export const handleLogoutCall = async (navigation) => {
       navigation?.reset({ index: 0, routes: [{ name: "Login" }] });
       
     } 
-    // else if (error instanceof NotFoundException) {
-    //   toastRef.current?.show(error.message, 'error', 400);
-    // } else if (error instanceof ServerException) {
-    //   toastRef.current?.show(error.message, 'error', 400);
-    // } else {
-    //   toastRef.current?.show(error.message, 'error', 400);
-    // }
+    else if (error instanceof NotFoundException) {
+      toastRef.current?.show(error.message, 'error', 400);
+    } else if (error instanceof ServerException) {
+      toastRef.current?.show(error.message, 'error', 400);
+    } else {
+      toastRef.current?.show(error.message, 'error', 400);
+    }
   }
 };

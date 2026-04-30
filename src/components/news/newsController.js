@@ -3,7 +3,7 @@ import { NewsResponse } from "../../model/news/getNewsModel";
 import { ServerException,  UnauthorisedException, NotFoundException  } from "../../utils/exception";
 
 
-export const handleNews = async (setLoading, setData) => {
+export const handleNews = async (setLoading, setData, toastRef) => {
 
     console.log('handleNews called with:');
     setLoading(true);
@@ -44,7 +44,8 @@ export const handleNews = async (setLoading, setData) => {
       setLoading(false);
   
       if (error instanceof UnauthorisedException) {
-        toastRef.current?.show(error.message, 'error', 400);
+        return;
+       // toastRef.current?.show(error.message, 'error', 400);
       } else if (error instanceof NotFoundException) {
         toastRef.current?.show(error.message, 'error', 400);
       } else if (error instanceof ServerException) {

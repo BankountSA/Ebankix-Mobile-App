@@ -1,4 +1,64 @@
 {
-  "name": "EBankix",
-  "displayName": "EBankix"
+  "expo": {
+    "name": "EBankix",
+    "slug": "ebankix",
+    "scheme": "ebankix",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/appIconAndroid/eBankix.png",
+    "splash": {
+      "image": "./assets/appIconAndroid/eBankix.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#000000"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "buildNumber": "7",
+      "bundleIdentifier": "com.app.ebankixapp",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "This app uses Face ID for authentication.",
+        "NSCameraUsageDescription": "This app uses the camera to capture photos for profile and document uploads.",
+        "NSPhotoLibraryUsageDescription": "This app needs access to your photo library to select images for upload.",
+        "NSPhotoLibraryAddUsageDescription": "This app needs permission to save images to your photo library.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "versionCode": 1,
+      "package": "com.ebankix",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/appIconAndroid/eBankix.png",
+        "backgroundColor": "#000000"
+      },
+      "permissions": [
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE",
+        "USE_BIOMETRIC",
+        "USE_FINGERPRINT"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/DMSans-Regular.ttf",
+            "./assets/fonts/DMSans-Medium.ttf",
+            "./assets/fonts/DMSans-Bold.ttf",
+            "./assets/fonts/DMSans-SemiBold.ttf",
+            "./assets/fonts/DMSans-Light.ttf"
+          ]
+        }
+      ]
+    ],    
+    "extra": {
+      "eas": {
+        "projectId": "f98918c9-7d0e-44cb-8cb4-77dcccf7fe90"
+      }
+    }
+  }
 }

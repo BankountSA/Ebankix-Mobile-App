@@ -1,12 +1,14 @@
-import { AllAccountListAPI, OwtRequestAPI, TbuRequestAPI, fetchTransactionFee, fetchTransactionFeeOWT, fetchTransactionFeeTBU } from "../../../api_service/service";
+import { AllAccountListAPI, OwtRequestAPI, RequestOtpAPI, SendOtpOwtAPI, fetchTransactionFeeOWT } from "../../../api_service/service";
 import { AccountResponse } from "../../../model/accountList/accountListModel";
 import { debounce } from 'lodash';
 import { TBUResponse } from "../../../model/tbu/tbuSuccessModel";
 import { UnauthorisedException, NotFoundException, ServerException, BadRequestException } from "../../../utils/exception";
 import { OwtResponse } from "../../../model/owt/owtModel";
+import { OtpSettingsResponse } from "../../../model/transferRequestOtp/RequestOtpModel";
+import { OwtSendOtp } from "../../../model/owt/owtSendOtpModel";
 
 
-export const handleGetDebitAccountDetail = async (setLoading, setAccData) => {
+export const handleGetDebitAccountDetail = async (setLoading, setAccData, toastRef) => {
 
     console.log('handleGetAccountNum called with:');
     setLoading(true);
@@ -27,7 +29,8 @@ export const handleGetDebitAccountDetail = async (setLoading, setAccData) => {
         setLoading(false);
 
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+            return;
+            //toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {
@@ -63,6 +66,8 @@ export const handleOWtRequest = async (values, resetForm, setLoading, navigation
         formData.append("acc_iban", values.accIBAN);
 
         formData.append("ref_message", values.refMessage);
+        formData.append("otp", values.otp);
+
 
 
         if (values.isIntermediarybank === "Yes") {
@@ -127,7 +132,8 @@ export const handleOWtRequest = async (values, resetForm, setLoading, navigation
         let toastMessage = 'error';
 
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+          return;
+            //  toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {
@@ -137,23 +143,99 @@ export const handleOWtRequest = async (values, resetForm, setLoading, navigation
             toastMessage = Object.values(error.data || {}).filter(Boolean).join("\n") || error.message || "Bad Request";
             toastRef.current?.show(toastMessage, 'error', 400);
 
-        }
-
-        else {
+        } else {
             toastRef.current?.show(error.message, 'error', 400);
         }
     }
 
 };
 
-export const fetchTransactionFeeDebouncedOWT = debounce((from_account, currency, amount, setTransactionFee, setConvertedAmount, setFeeError) => {
+export const fetchTransactionFeeDebouncedOWT = debounce((from_account, currency, amount, setTransactionFee, setConvertedAmount, setExchangeRate, setCurrencyOne, setCurrencyTwo, setFeeError) => {
     fetchTransactionFeeOWT(from_account, currency, amount)
         .then((data) => {
             setTransactionFee(data.fee);
             setConvertedAmount(data.converted_amount);
+            setCurrencyOne(data.currency_one);
+            setCurrencyTwo(data.currency_two);
+            setExchangeRate(data.exchange_rate);
         })
         .catch((error) => {
-            console.error(error.data.error);
             setFeeError(error.data.error);
         });
 }, 500);
+
+
+export const handleOtpRequest = async (setLoading, toastRef, setOtpField) => {
+
+    console.log('handle Otp Request OWT called with:');
+    setLoading(true);
+
+    try {
+        const response = await RequestOtpAPI.reqOtp();
+        console.log('Response Data:', response.data);
+        console.log('Success here is:', response.data.success);
+        setLoading(false);
+
+        if (response.data.success === true) {
+            const parsedResponse = OtpSettingsResponse.fromJson(response.data);
+            console.log('Parsed Response >>>>', parsedResponse);
+            if (parsedResponse.data.otpRequiredWire === 'yes') {
+                setOtpField(true);
+            }
+        }
+    } catch (error) {
+        setLoading(false);
+
+        if (error instanceof UnauthorisedException) {
+            return;
+            // toastRef.current?.show(error.message, 'error', 400);
+        } else if (error instanceof NotFoundException) {
+            toastRef.current?.show(error.message, 'error', 400);
+        } else if (error instanceof ServerException) {
+            toastRef.current?.show(error.message, 'error', 400);
+        } else {
+            toastRef.current?.show(error.message, 'error', 400);
+        }
+    }
+};
+
+
+
+
+export const handleSendOWT = async (setLoading, toastRef) => {
+ 
+    console.log('handleSendOWT called with:');
+    setLoading(true);
+
+    try {
+        const response = await SendOtpOwtAPI.sendOtpOWT();
+        console.log('Response Data:', response.data);
+        console.log('Success here is:', response.data.success);
+        setLoading(false);
+
+        if (response.data.success === true) {
+            const parsedResponse = OwtSendOtp.fromJson(response.data);
+            console.log('Parsed Response?>>>>:', parsedResponse);
+
+            toastRef.current?.show(parsedResponse.message, 'success', 400);
+
+
+        }
+    } catch (error) {
+        setLoading(false);
+
+        if (error instanceof UnauthorisedException) {
+            return;
+            // toastRef.current?.show(error.message, 'error', 400);
+        } else if (error instanceof NotFoundException) {
+            toastRef.current?.show(error.message, 'error', 400);
+        } else if (error instanceof ServerException) {
+            toastRef.current?.show(error.message, 'error', 400);
+        } else {
+            toastRef.current?.show(error.message, 'error', 400);
+        }
+    }
+};
+
+
+

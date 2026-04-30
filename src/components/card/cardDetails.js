@@ -1,4 +1,4 @@
-import { View, Text, StatusBar, SafeAreaView, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler, Modal } from 'react-native';
+import { View, Text, StatusBar, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler, Modal } from 'react-native';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useTheme } from '../../context/ThemeProvider';
 import { useNavigation } from '@react-navigation/native'; // Import navigation
@@ -16,12 +16,10 @@ import { CancelButton, SubmitButton } from '../../styles/button';
 import * as Animatable from 'react-native-animatable'
 import { useRoute } from '@react-navigation/native';
 import NoRecordIcon from '../../styles/commonSVG/support/noRecord';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
-
-
-
 
 const ListItem = ({ item, isVisible, isLoading }) => {
     const { theme } = useTheme();
@@ -35,61 +33,56 @@ const ListItem = ({ item, isVisible, isLoading }) => {
 
     return (
 
+        <>
+            <Animatable.View
+                animation="bounceIn"
+                duration={500}
+                delay={100}
+                style={[styles.horizontalCardcontainer, { backgroundColor: theme.contentBox }]}
+            >
+                <View style={styles.rowStyle}>
 
-        <Animatable.View
-            animation="bounceIn"
-            duration={500}
-            delay={100}
-            style={[styles.horizontalCardcontainer, { backgroundColor: theme.contentBox }]}
-        >
-            <View style={styles.rowStyle}>
+                    <View style={styles.column}>
+                        <Text style={TextStyle(theme).startText}>Card Number</Text>
+                        <View style={styles.spaceBwText} />
 
-                <View style={styles.column}>
-                    <Text style={TextStyle(theme).startText}>Card Number</Text>
-                    <View style={styles.spaceBwText} />
+                        <Text style={TextStyle(theme).endboldText}>{item.cardNumber}</Text>
+                    </View>
 
-                    <Text style={TextStyle(theme).endboldText}>{item.cardNumber}</Text>
+                    <View style={styles.endColumn}>
+                        <Text style={TextStyle(theme).startText}>Expiration Date</Text>
+                        <View style={styles.spaceBwText} />
+                        <Text style={TextStyle(theme).endboldText}>{item.expireMonth}/{item.expireYear}</Text>
+                    </View>
+
                 </View>
 
+                <View style={styles.spaceVerticalSmall} />
 
+                <View style={styles.rowStyle}>
 
+                    <View style={styles.column}>
+                        <Text style={TextStyle(theme).startText}>Currency</Text>
+                        <View style={styles.spaceBwText} />
+                        <Text style={TextStyle(theme).endboldText}>{item.currency}</Text>
+                    </View>
 
-                <View style={styles.endColumn}>
-                    <Text style={TextStyle(theme).startText}>Expiration Date</Text>
-                    <View style={styles.spaceBwText} />
-                    <Text style={TextStyle(theme).endboldText}>{item.expireMonth}/{item.expireYear}</Text>
+                    <View style={styles.endColumn}>
+                        <Text style={TextStyle(theme).startText}>Card Holder</Text>
+                        <View style={styles.spaceBwText} />
+                        <Text style={TextStyle(theme).endboldText}>{item.userName}</Text>
+                    </View>
+
                 </View>
 
+            </Animatable.View>
 
+            <View style={styles.spaceVerticalSmall}></View>
 
-            </View>
-
-            <View style={styles.spaceVerticalSmall} />
-
-            <View style={styles.rowStyle}>
-
-                <View style={styles.column}>
-                    <Text style={TextStyle(theme).startText}>Currency</Text>
-                    <View style={styles.spaceBwText} />
-                    <Text style={TextStyle(theme).endboldText}>{item.currency}</Text>
-                </View>
-
-
-
-                <View style={styles.endColumn}>
-                    <Text style={TextStyle(theme).startText}>Card Holder</Text>
-                    <View style={styles.spaceBwText} />
-                    <Text style={TextStyle(theme).endboldText}>{item.userName}</Text>
-                </View>
-
-            </View>
-
-
-        </Animatable.View>
+        </>
 
     );
 };
-
 
 export default function CardDetails() {
 
@@ -98,7 +91,6 @@ export default function CardDetails() {
     const [userDatas, setUserDatas] = useState([]);
 
     const route = useRoute();
-
 
     const { theme, isLightTheme } = useTheme();
     const navigation = useNavigation();
@@ -120,7 +112,6 @@ export default function CardDetails() {
 
     //     fetchDataAndShowModal();
     // }, [route.params]);
-
 
     const onViewableItemsChanged = useCallback(({ viewableItems }) => {
         setViewableItems(viewableItems.map((item) => item.item.id));
@@ -146,9 +137,6 @@ export default function CardDetails() {
         fetchData();
     }, []);
 
-
-
-
     const cardOptions = cardData.length
         ? cardData.map((item) => ({
             key: item.id,
@@ -157,19 +145,14 @@ export default function CardDetails() {
         }))
         : [{ key: '0', label: 'No Card found', value: '0' }];
 
-
-
-
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
             <StatusBar
                 backgroundColor={theme.background}
                 barStyle={isLightTheme ? 'dark-content' : 'light-content'}
             />
-            {/* <Loader visible={isLoading} /> */}
 
             <ToastNotification ref={toastRef} />
-
             <View style={styles.fullPadding}>
                 <View style={styles.header}>
                     <TouchableOpacity
@@ -232,7 +215,6 @@ export default function CardDetails() {
                             ))}
                         </View>
 
-
                     ) :
                     data.length === 0 ?
                         (
@@ -262,11 +244,6 @@ export default function CardDetails() {
 
                         )
                 }
-
-
-
-
-
 
                 <Modal visible={isCardVisible} transparent animationType="fade">
                     <View style={styles.modalOverlay}>
@@ -302,14 +279,11 @@ export default function CardDetails() {
 
                             <View style={styles.spaceVertical} />
 
-
                             <View style={{ justifyContent: 'center', flexDirection: 'row', alignItems: 'center' }}>
                                 <CancelButton onPress={() => setIsCardVisible(false)}
                                     title="Cancel" />
                                 <View style={styles.spaceWidth} />
                                 <View style={styles.spaceWidth} />
-
-
 
                                 <SubmitButton onPress={() => {
 
@@ -319,7 +293,6 @@ export default function CardDetails() {
                                 }} title="Submit" />
                             </View>
 
-                            
                         </View>
                     </View>
                 </Modal>
@@ -331,7 +304,6 @@ export default function CardDetails() {
         </SafeAreaView>
     );
 }
-
 
 const styles = StyleSheet.create({
     closeButton: {
@@ -535,9 +507,6 @@ const styles = StyleSheet.create({
         elevation: 6,
     },
 
-
-
-
     hrLight: {
         width: '100%',
         height: 0.8,
@@ -567,7 +536,6 @@ const styles = StyleSheet.create({
         flexDirection: 'column',
 
     },
-
 
     rowButton: {
         flexDirection: 'row',

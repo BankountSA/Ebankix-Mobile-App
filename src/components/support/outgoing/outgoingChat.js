@@ -1,4 +1,4 @@
-import { View, Text, StatusBar, SafeAreaView, Image, TouchableWithoutFeedback, TouchableOpacity, Animated, KeyboardAvoidingView, Platform, Keyboard, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput } from 'react-native';
+import { View, Text, StatusBar, Image, TouchableWithoutFeedback, TouchableOpacity, Animated, KeyboardAvoidingView, Platform, Keyboard, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput } from 'react-native';
 import React, { useState, useEffect, useRef } from 'react';
 import TextStyle from '../../../styles/TextStyle/textStyle';
 import { useTheme } from '../../../context/ThemeProvider';
@@ -16,16 +16,14 @@ import SmileyIconDark from '../../../styles/commonSVG/chat/dark/smileyDark';
 import LightBackIcon from '../../../styles/commonSVG/light/lightBack';
 import DarkBackIcon from '../../../styles/commonSVG/dark/darkBack';
 import { getUserData } from '../../../utils/storage';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
 const ListItem = ({ item, isVisible, userData }) => {
 
     const { theme, isLightTheme } = useTheme();
-
 
     const navigation = useNavigation(); // Initialize navigation
 
@@ -34,22 +32,21 @@ const ListItem = ({ item, isVisible, userData }) => {
         transform: [{ scale: withTiming(isVisible ? 1 : 0.6) }],
     }));
 
-
-
     return (
-        <Animated.View style={rStyle}>
+        // <Animated.View style={rStyle}>
+        <Animated.View>
             <View style={{ justifyContent: 'center', alignItems: 'center' }}>
                 <Text style={TextStyle(theme).dateChatText}>{item.createdAt.split(" ")[0]}</Text>
             </View>
             <View style={styles.spaceHeight} />
             {item.message && (
                 <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-                    <View style={{ flexDirection: 'column', marginTop: 5 }}>
+                    <View style={{ flexDirection: 'column', marginTop: 5, paddingLeft: 20 }}>
                         <View style={styles.horizontalUserCardContainer}>
                             <Text style={TextStyle(theme).chatUserText}>{item.message}</Text>
                         </View>
                         <View style={styles.spaceHeight} />
-                        <View style={{ justifyContent: 'flex-start', alignItems: 'flex-start' }}>
+                        <View style={{ justifyContent: 'flex-start', alignItems: 'flex-start', }}>
                             <Text style={TextStyle(theme).timeText}>{item.createdAt.split(" ").slice(1).join(" ")}</Text>
                         </View>
                     </View>
@@ -84,7 +81,7 @@ export default function OutChatView() {
     const [keyboardVisible, setKeyboardVisible] = useState(false);
 
     useEffect(() => {
-        handleViewChat({ ticketId: itemId }, setData, setIsLoading);
+        handleViewChat({ ticketId: itemId }, setData, setIsLoading, toastRef);
     }, []);
 
     useEffect(() => {
@@ -112,7 +109,6 @@ export default function OutChatView() {
         setViewableItems(viewableItems.map((item) => item.item.id));
     };
 
-
     const handleSendPress = async () => {
         if (!message.trim()) return;
 
@@ -120,14 +116,12 @@ export default function OutChatView() {
         console.log('Sending Message:', { ticketId: itemId, message });
 
         if (!itemId) {
-            console.error('Error: ticketId is missing');
             return;
         }
 
         await handleSendMessage({ ticketId: itemId, message }, setData, setIsLoading);
         setMessage('');
     };
-
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
@@ -145,7 +139,6 @@ export default function OutChatView() {
                 </View>
             </View>
 
-
             <KeyboardAvoidingView
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                 keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 30}
@@ -157,6 +150,7 @@ export default function OutChatView() {
                             <FlatList
                                 data={data}
                                 renderItem={({ item }) => (
+                                    
                                     <ListItem item={item} isVisible={viewableItems.includes(item.id)} userData={userData} // Pass userData to ListItem
                                     />
                                 )}
@@ -164,7 +158,10 @@ export default function OutChatView() {
                                 onViewableItemsChanged={onViewableItemsChanged}
                                 viewabilityConfig={{ itemVisiblePercentThreshold: 50 }}
                                 showsVerticalScrollIndicator={false}
-                                contentContainerStyle={{ paddingBottom: 70, flexGrow: 1 }}
+                                contentContainerStyle={{
+                                    paddingBottom: keyboardVisible ? 20 : 0,
+                                    flexGrow: 1
+                                }}
                                 keyboardShouldPersistTaps="handled"
                             />
                         ) : (
@@ -187,9 +184,9 @@ export default function OutChatView() {
                         bottom: keyboardVisible ? 0 : 0, // Fix positioning when keyboard opens
                     }
                 ]}>
-                    <TouchableOpacity onPress={() => { }}>
+                    {/* <TouchableOpacity onPress={() => { }}>
                         {isLightTheme ? <SmileyIconDark /> : <SmileyIconLight />}
-                    </TouchableOpacity>
+                    </TouchableOpacity> */}
 
                     <View style={{ width: 10 }} />
 
@@ -204,7 +201,6 @@ export default function OutChatView() {
                         />
                     </View>
 
-
                     {/* <AttachIcon /> */}
                     <View style={{ width: 10 }} />
                     <TouchableOpacity onPress={handleSendPress}>
@@ -215,12 +211,11 @@ export default function OutChatView() {
                 </View>
             </KeyboardAvoidingView>
 
-        </SafeAreaView>
 
+        </SafeAreaView>
 
     );
 }
-
 
 const styles = StyleSheet.create({
     header: {
@@ -232,9 +227,9 @@ const styles = StyleSheet.create({
     },
     backIcon: {
         position: 'absolute',
-        left: 6,
-        zIndex: 100,  
-      },
+        left: 15,
+        zIndex: 100,
+    },
     container: {
         padding: 15
     },
@@ -292,14 +287,16 @@ const styles = StyleSheet.create({
         backgroundColor: '#F5F5F5',
     },
     sendMessageContainer: {
-        position: 'absolute',
-        left: 0,
-        right: 0,
+
         flexDirection: 'row',
-        borderTopWidth: 1,
+        borderTopWidth: 2,
         borderColor: '#ddd',
-        justifyContent: 'space-between'
+        justifyContent: 'space-between',
+        padding: 10,
+        alignItems: 'center',
+        minHeight: 60,
     },
+
     horizontalUserCardContainer: {
         width: '100%',
         padding: 10,
@@ -342,12 +339,9 @@ const styles = StyleSheet.create({
         color: '#000',
         fontWeight: '300',
         fontSize: 11,
-
         fontFamily: 'DMSans-Regular',
         textAlign: 'left'
     },
-
-
 
     statusBg: {
         backgroundColor: '#40BF6A1A',
@@ -384,7 +378,6 @@ const styles = StyleSheet.create({
         // elevation:1
     },
 
-
     subTitleBg: {
         width: screenWidth * 0.45,
         padding: 20,
@@ -416,8 +409,6 @@ const styles = StyleSheet.create({
         marginLeft: 15,
         marginRight: 40,
     },
-
-
 
     iconStyle: {
         width: 45,
@@ -526,7 +517,6 @@ const styles = StyleSheet.create({
         zIndex: 1, // Ensures content is above the background
         paddingVertical: 20,
     },
-
 
     background: {
         flex: 1,

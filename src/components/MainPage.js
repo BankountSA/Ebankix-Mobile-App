@@ -1,188 +1,228 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet, Animated, ImageBackground, ActivityIndicatorComponent, BackHandler } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Animated, Image, ImageBackground, BackHandler, Keyboard } from 'react-native';
 import Dashboard from './dashboard/dashboard';
 import WalletOverview from './wallet/walletOverview';
 import { useTheme } from '../context/ThemeProvider';
 import TextStyle from '../styles/TextStyle/textStyle';
-import Profile from './myAccount/myAccount';
 import TransferView from './transfer/transferView';
 import AccountView from './account/accountView';
 import Logout from './logout/logoutView';
 import { handleLogoutCall } from './logout/logoutController';
-import { useRoute } from '@react-navigation/native'; 
-import SwapHistory from './history/historyView';
+import { useRoute } from '@react-navigation/native';
 import History from './history/historyView';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import withDrawer from '../utils/withDrawer';
 
+const TABS = [
+  {
+    id: '0',
+    label: 'Dashboard',
+    icon: require('../../assets/mainpage/Union.png'),
+    selected: require('../../assets/mainpage/dashboardSelected.png'),
+  },
+  {
+    id: '1',
+    label: 'Wallet',
+    icon: require('../../assets/mainpage/wallet.png'),
+    selected: require('../../assets/mainpage/walletSelected.png'),
+  },
+  {
+    id: '2',
+    label: 'Account',
+    icon: require('../../assets/mainpage/account.png'),
+    selected: require('../../assets/mainpage/accSelected.png'),
+  },
+  {
+    id: '3',
+    label: 'Transfers',
+    icon: require('../../assets/mainpage/transfer.png'),
+    selected: require('../../assets/mainpage/transferSelected.png'),
+  },
+  {
+    id: '4',
+    label: 'History',
+    icon: require('../../assets/mainpage/unselectedHistory.png'),
+    selected: require('../../assets/mainpage/SelectedHistory.png'),
+  },
+];
 
-export default function MainPage({navigation}) {
-
-  const route = useRoute(); 
-
+function MainPage({ navigation, openDrawer = () => {} }) {
+  const route = useRoute();
   const [currentTab, setCurrentTab] = useState('0');
   const { theme, isLightTheme } = useTheme();
-  const [isModalVisible, setModalVisible] = useState(false); 
+  const [isModalVisible, setModalVisible] = useState(false);
   const [bottomSheetAnim] = useState(new Animated.Value(0));
   const toastRef = useRef(null);
+  // const [keyboardVisible, setKeyboardVisible] = useState(false);
 
-  const scaleValue = new Animated.Value(1);
-  const translateX = new Animated.Value(0);
+  const animations = useRef(TABS.map(() => new Animated.Value(1))).current;
 
   const handleLogout = () => {
     setModalVisible(false);
     handleLogoutCall(navigation);
   };
 
-
   useEffect(() => {
-    const { tab } = route.params || {}; 
-  
-    if (tab) {
-      setCurrentTab(tab);  
-    }
+    const { tab } = route.params || {};
+    if (tab) setCurrentTab(tab);
   }, [route.params]);
 
-  
   useEffect(() => {
     const backAction = () => {
-      if (currentTab === "0") {
-        setModalVisible(true); 
+      if (currentTab === '0') {
+        setModalVisible(true);
       } else {
-        setCurrentTab("0"); 
+        setCurrentTab('0');
       }
       return true;
     };
 
-    const backHandler = BackHandler.addEventListener("hardwareBackPress", backAction);
+    const backHandler = BackHandler.addEventListener(
+      'hardwareBackPress',
+      backAction
+    );
 
     return () => backHandler.remove();
   }, [currentTab]);
 
+  const animateTabChange = (tabId) => {
+    setCurrentTab(tabId);
 
-  const animateTabChange = (tab) => {
-    setCurrentTab(tab);
-    Animated.spring(scaleValue, {
-      toValue: 1.2,
-      friction: 5,
-      tension: 100,
-      useNativeDriver: true,
-    }).start(() => {
-      Animated.spring(scaleValue, {
-        toValue: 1,
-        friction: 5,
-        tension: 100,
+    const index = TABS.findIndex((t) => t.id === tabId);
+    if (index !== -1) {
+      Animated.spring(animations[index], {
+        toValue: 1.06,
+        friction: 4,
+        tension: 80,
         useNativeDriver: true,
-      }).start();
-    });
-
-    Animated.spring(translateX, {
-      toValue: tab === '0' ? 0 : tab === '1' ? -60 : tab === '2' ? -120 : tab === '3' ? -180 : -240,
-      friction: 5,
-      tension: 100,
-      useNativeDriver: true,
-    }).start();
+      }).start(() => {
+        Animated.spring(animations[index], {
+          toValue: 1,
+          useNativeDriver: true,
+        }).start();
+      });
+    }
   };
+
+  // useEffect(() => {
+  //   const keyboardDidShowListener = Keyboard.addListener("keyboardDidShow", () => {
+  //     setKeyboardVisible(true);
+  //   });
+  //   const keyboardDidHideListener = Keyboard.addListener("keyboardDidHide", () => {
+  //     setKeyboardVisible(false);
+  //   });
+
+  //   return () => {
+  //     keyboardDidShowListener.remove();
+  //     keyboardDidHideListener.remove();
+  //   };
+  // }, []);
 
   const renderScreen = () => {
     switch (currentTab) {
       case '0':
-        return <Dashboard />;
+        return <Dashboard openDrawer={openDrawer} />;
       case '1':
         return <WalletOverview />;
       case '2':
-        return <AccountView />;
+        return <AccountView openDrawer={openDrawer} />;
       case '3':
-        return <TransferView />;
+        return <TransferView openDrawer={openDrawer} />;
       case '4':
-        return <History />;
+        return <History openDrawer={openDrawer} />;
       default:
-        return <Dashboard />;
+        return <Dashboard openDrawer={openDrawer} />;
     }
   };
 
   return (
+    <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
+
     <ImageBackground
       source={
-        isLightTheme ? require('../../assets/bottom/light.png') : require('../../assets/bottom/dark.png')
+        isLightTheme
+          ? require('../../assets/bottom/light.png')
+          : require('../../assets/bottom/dark.png')
       }
       style={styles.imageBackground}
     >
+
+      <View style={{ flex: 1 }}>
       {renderScreen()}
-      <ImageBackground
-        source={
-          isLightTheme
-            ? require('../../assets/bottom/light.png')
-            : require('../../assets/bottom/dark.png')
-        }
-        style={styles.bottomNavBackground}
-      >
-        {['0', '1', '2', '3', '4'].map((tab) => (
-          <TouchableOpacity
-            key={tab}
-            onPress={() => animateTabChange(tab)}
-            style={styles.tab}
-          >
-            {currentTab === tab ? (
-              <View
-                style={[
-                  styles.selectedContainer,
-                  { backgroundColor: theme.bottomTabBg },
-                ]}
+      </View>
+
+      <View style={ styles.floatingTabBarWrapper}>
+        <View
+          style={[
+            styles.floatingTabBar,
+            {
+              backgroundColor: isLightTheme ? '#ffffffee' : '#1e1e1ecc',
+              borderColor: isLightTheme ? '#ddd' : '#333',
+            },
+          ]}
+        >
+          {TABS.map((tab, index) => {
+            const isActive = currentTab === tab.id;
+            return (
+              <TouchableOpacity
+                key={tab.id}
+                activeOpacity={0.8}
+                onPress={() => animateTabChange(tab.id)}
+                style={styles.tabContainer}
               >
-                <View style={styles.row}>
-                  <Animated.Image
-                    source={
-                      tab === '0'
-                        ? require('../../assets/mainpage/dashboardSelected.png')
-                        : tab === '1'
-                          ? require('../../assets/mainpage/walletSelected.png')
-                          : tab === '2'
-                            ? require('../../assets/mainpage/accSelected.png')
-                            : tab === '3'
-                              ? require('../../assets/mainpage/transferSelected.png')
-                              : require('../../assets/mainpage/SelectedHistory.png')
-                    }
-                    style={[styles.selectedIconStyle, { transform: [{ scale: scaleValue }] }]}
+                <Animated.View
+                  style={[
+                    styles.animatedTab,
+                    isActive && {
+                      backgroundColor: isLightTheme ? '#fff' : '#333',
+                      elevation: 5,
+                      
+
+                    },
+                    {
+                      transform: [{ scale: animations[index] }],
+                    },
+                  ]}
+                >
+                  <Image
+                    source={isActive ? tab.selected : tab.icon}
+                    style={{
+                      width: 25,
+                      height: 25,
+                      marginRight: isActive ? 6 : 0,
+                      tintColor: isActive ? undefined : isLightTheme ? '#444' : '#aaa',
+                    }}
                   />
-                  <Text style={[TextStyle(theme).selectedText, { fontSize: 10, fontFamily: 'DMSans-Bold' }]}>
-                    {tab === '0'
-                      ? 'Dashboard'
-                      : tab === '1'
-                        ? 'Wallet'
-                        : tab === '2'
-                          ? 'Account'
-                          : tab === '3'
-                            ? 'Transfers'
-                            : 'History'}
-                  </Text>
-                </View>
-              </View>
-            ) : (
-              <View style={styles.unselectedContainer}>
-                <Animated.Image
-                  source={
-                    tab === '0'
-                      ? require('../../assets/mainpage/Union.png')
-                      : tab === '1'
-                        ? require('../../assets/mainpage/wallet.png')
-                        : tab === '2'
-                          ? require('../../assets/mainpage/account.png')
-                          : tab === '3'
-                            ? require('../../assets/mainpage/transfer.png')
-                            : require('../../assets/mainpage/unselectedHistory.png')
-                  }
-                  style={styles.iconStyle}
-                />
-              </View>
-            )}
-          </TouchableOpacity>
-        ))}
-      </ImageBackground>
+                  {isActive && (
+                    <Text
+                      style={[
+                        TextStyle(theme).selectedText,
+                        {
+                          fontSize: 6.5,
+                          fontFamily: 'DMSans-Bold',
+                          color: isLightTheme ? '#000' : '#f2f2f2',
+                        },
+                      ]}
+                    >
+                      {tab.label}
+                    </Text>
+                  )}
+                </Animated.View>
+              </TouchableOpacity>
+             );
+          })}
+        </View>
+      </View>
+     
+      
+
+      {/* Logout Modal */}
       <Logout
         isVisible={isModalVisible}
         onClose={() => {
           setModalVisible(false);
           Animated.timing(bottomSheetAnim, {
-            toValue: 0, // Reset position when the bottom sheet is closed
+            toValue: 0,
             duration: 300,
             useNativeDriver: true,
           }).start();
@@ -191,62 +231,66 @@ export default function MainPage({navigation}) {
         animation={bottomSheetAnim}
       />
     </ImageBackground>
+    </SafeAreaView>
+
   );
 }
 
 const styles = StyleSheet.create({
   imageBackground: {
-    flex: 1,  // Ensures the background takes up the full screen
+    flex: 1,
   },
-  bottomNavBackground: {
-    flexDirection: 'row',
-    height: 80, // Set the height for the bottom navigation background
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 15,
-    position: 'absolute',  // Position it at the bottom of the screen
-    bottom: 0,
+  // floatingTabBarWrapper: {
+  //   position: 'absolute',
+  //   bottom: 20,          // 👈 keeps it floating above keyboard bar area
+  //   left: 10,
+  //   right: 10,
+  //   justifyContent: 'center',
+  //   alignItems: 'center',
+  //   pointerEvents: 'box-none',
+  // },
+  
+  floatingTabBarWrapper: {
+    position: 'absolute',
+    bottom: 0,     // 👈 pin to screen bottom
     left: 0,
     right: 0,
+    paddingBottom: 0, // safe area spacing
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  tab: {
+
+  floatingTabBar: {
+    flexDirection: 'row',
+    paddingVertical: 20,
+    paddingHorizontal: 12,
+    borderRadius: 5,
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 10,
+    borderWidth: 0.5,
+  },
+  tabContainer: {
     flex: 1,
+    alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 4,
+    minWidth: 60,  
+  },
+  
+  animatedTab: {
+    flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 20,
+
   },
-  iconStyle: {
-    width: 24, // Same size for both selected and unselected icons
-    height: 24, // Same size for both selected and unselected icons
-    marginBottom: 5,
-    opacity: 0.6,
-  },
-  selectedContainer: {
-    paddingVertical: 10,
-    paddingHorizontal: 15,
-    borderRadius: 20, // Increased radius for smooth rounding
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row', // Display icon and text in a row
-  },
-  selectedIconStyle: {
-    width: 24, // Same icon size as unselected
-    height: 24,
-    marginRight: 4,
-  },
-  unselectedContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  selectedText: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    fontFamily: 'DMSans-Bold',
-  },
+
 });
+
+export default withDrawer(MainPage);

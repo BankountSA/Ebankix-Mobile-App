@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Animated, StyleSheet, TouchableOpacity, Modal, Dimensions } from 'react-native';
-import DatePicker from 'react-native-date-picker';
+import { View, Text, Animated, StyleSheet, TouchableOpacity, Modal, Dimensions, Platform } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { useTheme } from '../context/ThemeProvider';
 import TextStyle from '../styles/TextStyle/textStyle';
 import moment from 'moment';
@@ -9,7 +9,7 @@ const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
 const SimpleDatePicker = ({ label, selectedDate, onSelectDate, fieldName, setFieldValue }) => {
-  const { theme } = useTheme();
+  const { theme, isLightTheme } = useTheme();
 
   const [date, setDate] = useState(selectedDate ? new Date(selectedDate) : null); // Actual date (only updates on Confirm)
   const [tempDate, setTempDate] = useState(new Date()); // Temporary date (updates live in DatePicker)
@@ -77,13 +77,18 @@ const SimpleDatePicker = ({ label, selectedDate, onSelectDate, fieldName, setFie
         onRequestClose={() => setShowPicker(false)}
       >
         <View style={styles.modalBackground}>
-          <View style={[styles.modalContainer, { backgroundColor: theme.text.onBoardSubtitle }]}>
-            <Text style={[TextStyle(theme).boldText, { color: '#000000' }]}>Select Date</Text>
-            <DatePicker
-              date={tempDate} // Use tempDate for live changes
-              onDateChange={setTempDate} // Only update tempDate while selecting
+          <View style={[styles.modalContainer, { backgroundColor: isLightTheme ? theme.text.onBoardSubtitle : theme.contentBox }]}> 
+            <Text style={[TextStyle(theme).boldText, { color: theme.text.heading }]}>Select Date</Text>
+            <DateTimePicker
+              value={tempDate}
               mode="date"
-              textColor={theme.text.heading}
+              display={Platform.OS === 'ios' ? 'spinner' : 'calendar'}
+              onChange={(_, selectedDateValue) => {
+                if (selectedDateValue) {
+                  setTempDate(selectedDateValue);
+                }
+              }}
+              themeVariant={isLightTheme ? 'light' : 'dark'}
             />
 
             <TouchableOpacity

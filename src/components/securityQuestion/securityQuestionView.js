@@ -1,4 +1,4 @@
-import { View, Text, Modal, StatusBar, SafeAreaView, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
+import { View, Text, Modal, StatusBar, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
 import React, { useState, useEffect, useRef } from 'react';
 import TextStyle from '../../styles/TextStyle/textStyle';
 import { useTheme } from '../../context/ThemeProvider';
@@ -11,14 +11,12 @@ import { Formik } from 'formik';
 import { securityQuestionSchema } from '../../utils/validate';
 import { handleToSendQuestionList, handleCreateQuestion } from './securityQuestionController';
 import ToastNotification from '../../utils/toast/toastNotification';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
 export default function SecurityQuestion() {
-
 
     const [data, setData] = useState([]);
     const { theme, isLightTheme } = useTheme();
@@ -32,14 +30,11 @@ export default function SecurityQuestion() {
         console.log("Toast Ref:", toastRef.current);
     }, []);
 
-
     const questionOptions = data.map((item) => ({
         id: item.id,
         label: item.questionText,
         value: item.questionText
     }));
-
-
 
     const handleQuestionDropdownToggle = () => {
         setIsQuestionDropdownVisible(!isQuestionDropdownVisible);
@@ -59,7 +54,6 @@ export default function SecurityQuestion() {
 
         return () => backHandler.remove();
     }, [navigation]);
-
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
@@ -154,7 +148,6 @@ export default function SecurityQuestion() {
                                             </TouchableOpacity>
                                         </Modal>
 
-
                                         <Text style={TextStyle(theme).editProfileText}>Answer</Text>
                                         <TextInput
                                             style={TextStyle(theme).input}
@@ -175,26 +168,17 @@ export default function SecurityQuestion() {
                                             <View style={styles.space} />
                                             <View style={styles.space} />
 
-
                                             <SaveChangesButton
                                                 onPress={() => { handleSubmit(); }}
                                                 title="Save Changes" />
 
                                         </View>
 
-
-
-
-
-
-
-
                                     </View>
                                 );
                             }}
                         </Formik>
                     </View>
-
 
                 </ScrollView>
             </View>
@@ -204,7 +188,6 @@ export default function SecurityQuestion() {
         </SafeAreaView>
     );
 }
-
 
 const styles = StyleSheet.create({
     dropdown: (theme) => ({

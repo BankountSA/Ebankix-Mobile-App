@@ -1,12 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Animated, StyleSheet, TouchableOpacity, Modal } from 'react-native';
-import DatePicker from 'react-native-date-picker';
+import { View, Text, Animated, StyleSheet, TouchableOpacity, Modal, Dimensions, Platform } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { useTheme } from '../context/ThemeProvider';
 import TextStyle from '../styles/TextStyle/textStyle';
 import moment from 'moment';
 import { moderateScale } from 'react-native-size-matters';
 import DateIcon from '../styles/commonSVG/dropdown/date';
 import DateDarkIcon from '../styles/commonSVG/dropdown/dateDark';
+
+
+
+const screenHeight = Dimensions.get('window').height;
+const screenWidth = Dimensions.get('window').width;
 
 const CustomDatePicker = ({ label, selectedDate, onSelectDate }) => {
   
@@ -55,10 +60,14 @@ const CustomDatePicker = ({ label, selectedDate, onSelectDate }) => {
                 inputRange: [0, 1],
                 outputRange: [15, -5],
               }),
-              fontSize: labelPosition.interpolate({
-                inputRange: [0, 1],
-                outputRange: [16, 12],
-              }),
+              transform: [
+                {
+                  scale: labelPosition.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [1, 0.85], // Scale down instead of changing font size
+                  }),
+                },
+              ],
               color: isFocused ? '#FFDD55' : '#848484',
             },
           ]}
@@ -82,19 +91,24 @@ const CustomDatePicker = ({ label, selectedDate, onSelectDate }) => {
         onRequestClose={() => setShowPicker(false)}
       >
         <View style={styles.modalBackground}>
-          <View style={[styles.modalContainer, { backgroundColor: theme.text.onBoardSubtitle }]}>
-            <Text style={[TextStyle(theme).boldText, { color: '#000000' }]}>Select Date</Text>
-            <DatePicker
-              date={tempDate}
-              onDateChange={setTempDate}
+          <View style={[styles.modalContainer, { backgroundColor: theme.contentBox }]}>
+            <Text style={[TextStyle(theme).boldText, { marginBottom: 10 }]}>Select Date</Text>
+            <DateTimePicker
+              value={tempDate}
               mode="date"
-              textColor={theme.text.heading}
+              display={Platform.OS === 'ios' ? 'spinner' : 'calendar'}
+              onChange={(_, selectedDateValue) => {
+                if (selectedDateValue) {
+                  setTempDate(selectedDateValue);
+                }
+              }}
+              themeVariant={isLightTheme ? 'light' : 'dark'}
             />
             <TouchableOpacity
               onPress={handleConfirm}
               style={[styles.confirmButton, { backgroundColor: '#FFDD55' }]}
             >
-              <Text style={TextStyle(theme).confirmButtonText}>Confirm</Text>
+              <Text style={[TextStyle(theme).confirmButtonText, { color: '#000000' }]}>Confirm</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -106,10 +120,11 @@ const CustomDatePicker = ({ label, selectedDate, onSelectDate }) => {
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 8,
+    width: screenWidth * 0.465,
+    paddingHorizontal: 7,
   },
   dateContainer: {
-    borderWidth: 1,
+    borderWidth: 0,
     borderRadius: 5,
     paddingHorizontal: 10,
     position: 'relative',

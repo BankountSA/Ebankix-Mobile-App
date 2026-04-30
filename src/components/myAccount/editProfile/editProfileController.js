@@ -1,4 +1,4 @@
-import { ServerException, UnauthorisedException, NotFoundException } from '../../../utils/exception';
+import { ServerException, UnauthorisedException, NotFoundException, BadRequestException } from '../../../utils/exception';
 import { ProfileImageUploadAPI, ProfileUpdateAPI } from '../../../api_service/service';
 import { ProfileImageUploadResponse } from '../../../model/myAccount/profileImageUpload/imageUploadModel';
 import { handleUserDetails } from '../summary/summaryController';
@@ -21,11 +21,10 @@ export const handleProfileUpdate = async (formValues, toastRef, setLoading, navi
             id_type: formValues.idType,
             id_number: formValues.idNum,
             country_residence: formValues.countryResidenceType,
-            country_citizenship: formValues.countryCitizenType,
+            country_citizenship: formValues.countryCitizenshipType,
             home_phone: formValues.homePhone,
             office_phone: formValues.officePhone,
-            fax:formValues.fax,
-
+            fax: formValues.fax,
             owner_fullname: formValues.ownerFullname,
             owner_dob: formValues.ownerDob,
             owner_id_type: formValues.ownerIdtype,
@@ -35,18 +34,18 @@ export const handleProfileUpdate = async (formValues, toastRef, setLoading, navi
             owner_address: formValues.ownerAddress,
 
             address1: formValues.addressOne,
-            address2 : formValues.addressTwo,
+            address2: formValues.addressTwo,
             city: formValues.city,
             state: formValues.state,
             zipcode: formValues.zipcode,
-            country: formValues.country,
+            country: formValues.countryType,
             mailing_name: formValues.mailingName,
             mailing_phone_no: formValues.mailingPhoneNum,
             mailing_address1: formValues.mailingAddressOne,
             mailing_address2: formValues.mailingAddressTwo,
             mailing_city: formValues.mailingCity,
             mailing_zipcode: formValues.mailingZipcode,
-            mailing_country: formValues.mailingCountry,
+            mailing_country: formValues.mailingCountryType,
             mailing_state: formValues.mailingState,
         };
         console.log("📤 Sending API request with details:", details);
@@ -64,7 +63,7 @@ export const handleProfileUpdate = async (formValues, toastRef, setLoading, navi
             const parsedResponse = ProfileUpdateResponse.fromJson(response.data);
             toastRef.current.show(parsedResponse.message, 'success', 400);
 
-            console.log('yeah !!');
+
             setTimeout(() => {
                 navigation.reset({
                     index: 0,
@@ -79,8 +78,14 @@ export const handleProfileUpdate = async (formValues, toastRef, setLoading, navi
         setLoading(false);
 
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
-        } else if (error instanceof NotFoundException) {
+            return;
+            //  toastRef.current?.show(error.message, 'error', 400);
+        } else if (error instanceof BadRequestException) {
+            const errorMessage = error.data;
+            console.log('Final Error Message:', errorMessage);
+            toastRef.current?.show(errorMessage, 'error', 400);
+        }
+        else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {
             toastRef.current?.show(error.message, 'error', 400);
@@ -129,26 +134,26 @@ export const handleProfileImageUpload = async (values, resetForm, setLoading, na
             if (newProfileImage) {
                 console.log("✔ New Profile Image Found:", newProfileImage);
 
-                // Retrieve existing user data
                 const existingUserData = await getUserData();
                 console.log("👤 Existing User Data:", existingUserData);
 
-                // Merge new profile image into user data
                 const updatedUserData = { ...existingUserData, profileImage: newProfileImage };
 
-                // Save updated user data
+
                 await setUserData(updatedUserData);
+
+                setData(updatedUserData); 
+                
                 console.log("✔ Updated User Data Saved:", updatedUserData);
 
                 toastRef.current.show(parsedResponse.message, 'success', 400);
 
-                // Refresh user details after updating profile image
                 setTimeout(async () => {
                     try {
                         await handleUserDetails(setLoading, setData, toastRef);
                         resetForm();
                     } catch (error) {
-                        console.error('❌ Error in handleUserDetails:', error);
+                        console.log('❌ Error in handleUserDetails:', error);
                     }
                 }, 2000);
             } else {
@@ -158,7 +163,8 @@ export const handleProfileImageUpload = async (values, resetForm, setLoading, na
     } catch (error) {
         setLoading(false);
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+            return;
+            // toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {

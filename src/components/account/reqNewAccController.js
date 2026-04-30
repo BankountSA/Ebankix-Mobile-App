@@ -2,8 +2,9 @@ import { DetailsForReqAccAPI, reqAccCorporateAPI, reqAccPersonalAPI } from "../.
 import { CorporateAccountRequestResponse } from "../../model/reqNewAccount/reqCorpAccModel";
 import { AccountDetailsResponse } from "../../model/reqNewAccount/reqNewAccModel";
 import { PersonalAccountRequestResponse } from "../../model/reqNewAccount/reqPersonalAccModel";
+import { NotFoundException, ServerException } from "../../utils/exception";
 
-export const handleAccountDetail = async (setLoading, setAccTypeData, setCompanyNameData, setCorpAccTypeData) => {
+export const handleAccountDetail = async (setLoading, setAccTypeData, setCompanyNameData, setCorpAccTypeData, toastRef) => {
 
     console.log('handleAccountDetail called with:');
     setLoading(true);
@@ -30,8 +31,9 @@ export const handleAccountDetail = async (setLoading, setAccTypeData, setCompany
     } catch (error) {
         setLoading(false);
 
-        if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+        if (error.name === 'UnauthorisedException') {
+            return;
+            // toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {
@@ -75,8 +77,9 @@ export const handleReqAccountPersonal = async (values, resetForm, setLoading, na
     } catch (error) {
         setLoading(false);
 
-        if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+        if (error.name === 'UnauthorisedException') {
+            return;
+            //toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {
@@ -117,8 +120,10 @@ export const handleReqAccountCorporate = async (values, resetForm, setLoading, n
     } catch (error) {
         setLoading(false);
 
-        if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+        if (error.name === 'UnauthorisedException') {
+            return;
+           
+            // toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {

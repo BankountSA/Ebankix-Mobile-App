@@ -1,247 +1,221 @@
-import React, { useRef, useEffect } from "react";
-import { View, Text, Modal, Animated, TouchableOpacity, Platform } from "react-native";
-import { launchCamera, launchImageLibrary } from "react-native-image-picker";
-import DocumentPicker from "react-native-document-picker";
-import TextStyle from "../styles/TextStyle/textStyle";
-import { useTheme } from "../context/ThemeProvider";
-import RNFS from 'react-native-fs';
-import { check, request, PERMISSIONS, RESULTS } from "react-native-permissions";
-import { AppState } from "react-native";
+import React, { useRef, useEffect } from 'react';
+import { View, Text, Modal, Animated, TouchableOpacity, Platform, AppState } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import TextStyle from '../styles/TextStyle/textStyle';
+import { useTheme } from '../context/ThemeProvider';
+
+const ensureFileUri = async (uri) => {
+  if (!uri) return null;
+  if (uri.startsWith('file://')) {
+    return uri;
+  }
+
+  try {
+    const extension = uri.includes('.') ? uri.split('.').pop() : 'jpg';
+    const sanitizedExtension = extension?.split('?')[0] ?? 'jpg';
+    const destination = `${FileSystem.cacheDirectory}upload_${Date.now()}.${sanitizedExtension}`;
+    await FileSystem.copyAsync({ from: uri, to: destination });
+    return destination;
+  } catch (error) {
+    console.log('Failed to normalize file uri:', error);
+    return uri;
+  }
+};
+
+const requestCameraPermission = async () => {
+  const { status } = await ImagePicker.requestCameraPermissionsAsync();
+  return status === 'granted';
+};
+
+const requestMediaLibraryPermission = async () => {
+  const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  return status === 'granted';
+};
 
 const FilePickerBottomSheet = ({ isVisible, onClose, onFileSelect, setFieldValue, fieldName, isPickingMedia }) => {
-    const { theme } = useTheme();
-    const slideAnim = useRef(new Animated.Value(300)).current;
+  const { theme } = useTheme();
+  const slideAnim = useRef(new Animated.Value(300)).current;
 
-    useEffect(() => {
-        if (isVisible) {
-            Animated.timing(slideAnim, {
-                toValue: 0,
-                duration: 300,
-                useNativeDriver: true,
-            }).start();
-        } else {
-            Animated.timing(slideAnim, {
-                toValue: 300,
-                duration: 200,
-                useNativeDriver: true,
-            }).start();
-        }
-    }, [isVisible]);
+  useEffect(() => {
+    if (isVisible) {
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      Animated.timing(slideAnim, {
+        toValue: 300,
+        duration: 200,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [isVisible, slideAnim]);
 
-    const requestStoragePermission = async () => {
-        if (Platform.OS === "android") {
-            const permissions = Platform.Version >= 33
-                ? [
-                    PERMISSIONS.ANDROID.READ_MEDIA_IMAGES,
-                    PERMISSIONS.ANDROID.READ_MEDIA_VIDEO,
-                    PERMISSIONS.ANDROID.READ_MEDIA_AUDIO,
-                ]
-                : [PERMISSIONS.ANDROID.READ_EXTERNAL_STORAGE, PERMISSIONS.ANDROID.WRITE_EXTERNAL_STORAGE];
+  const resetPickingFlagWhenActive = () => {
+    const subscription = AppState.addEventListener('change', (nextAppState) => {
+      if (nextAppState === 'active') {
+        isPickingMedia.current = false;
+        subscription.remove();
+      }
+    });
+  };
 
-            const statuses = await Promise.all(permissions.map(check));
-            if (statuses.includes(RESULTS.DENIED)) {
-                const granted = await Promise.all(permissions.map(request));
-                return granted.every(status => status === RESULTS.GRANTED);
-            }
-            return statuses.every(status => status === RESULTS.GRANTED);
-        }
-        return true; // iOS doesn't need extra permissions
-    };
+  const handleFileSelection = async (type) => {
+    console.log(`Handling selection for: ${type}`);
+    isPickingMedia.current = true;
+    let selectedUri = null;
 
+    try {
+      onClose();
 
-    const checkPermissions = async () => {
-        const cameraPermission = await check(PERMISSIONS.ANDROID.CAMERA);
-        const storagePermission = await check(PERMISSIONS.ANDROID.READ_EXTERNAL_STORAGE);
-        console.log('Camera Permission:', cameraPermission);
-        console.log('Storage Permission:', storagePermission);
-    };
-
-
-    const requestCameraPermission = async () => {
-        const permission = Platform.OS === "ios" ? PERMISSIONS.IOS.CAMERA : PERMISSIONS.ANDROID.CAMERA;
-        const result = await check(permission);
-        if (result === RESULTS.DENIED) {
-            const granted = await request(permission);
-            return granted === RESULTS.GRANTED;
-        }
-        return result === RESULTS.GRANTED;
-    };
-
-
-
-    const saveImageToCache = async (fileUri) => {
-        if (!fileUri.startsWith("content://")) return fileUri;
-        try {
-            const fileName = `image_${Date.now()}.jpg`;
-            const destPath = `${RNFS.CachesDirectoryPath}/${fileName}`;
-            await RNFS.copyFileAssets(fileUri, destPath);
-            return `file://${destPath}`;
-        } catch (error) {
-            console.error("Error copying file:", error);
-            return null;
-        }
-    };
-
-
-
-    const handleFileSelection = async (type) => {
-        console.log(`📸 Handling selection for: ${type}`);
-        isPickingMedia.current = true;  // Prevents logout while media picker is open
-        console.log("isPickingMedia set to true");
-
-        let result = null;
-
-        try {
-            onClose();  
-
-            if (type === "camera") {
-                const permissionGranted = await requestCameraPermission();
-                if (!permissionGranted) {
-                    console.log("🚨 Camera permission denied.");
-                    isPickingMedia.current = false;
-                    return;
-                }
-                console.log("📷 Launching Camera...");
-                result = await launchCamera({ mediaType: "photo", quality: 1 });
-            }
-
-            if (type === "gallery") {
-                const permissionGranted = await requestStoragePermission();
-                if (!permissionGranted) {
-                    console.log("🚨 Gallery permission denied.");
-                    isPickingMedia.current = false;
-                    return;
-                }
-                console.log("🖼️ Launching Gallery...");
-                result = await launchImageLibrary({ mediaType: "photo", quality: 1 });
-            }
-
-            console.log("📷 Media selection result:", result);
-
-            if (!result.didCancel && result.assets && result.assets.length > 0) {
-                console.log("✅ File selected:", result.assets[0].uri);
-
-                onFileSelect(result.assets[0].uri); 
-
-            }
-
-        } catch (error) {
-            console.error("❌ Error in media selection:", error);
+      if (type === 'camera') {
+        const permissionGranted = await requestCameraPermission();
+        if (!permissionGranted) {
+          console.log('Camera permission denied.');
+          return;
         }
 
-        const subscription = AppState.addEventListener("change", (nextAppState) => {
-            if (nextAppState === "active") {
-                console.log("✅ App is active again. Resetting isPickingMedia.");
-                isPickingMedia.current = false;
-                subscription.remove(); // Cleanup event listener
-            }
+        const result = await ImagePicker.launchCameraAsync({
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          quality: 1,
         });
-    };
 
+        if (!result.canceled && result.assets?.length) {
+          selectedUri = await ensureFileUri(result.assets[0].uri);
+        }
+      }
 
+      if (type === 'gallery') {
+        const permissionGranted = await requestMediaLibraryPermission();
+        if (!permissionGranted) {
+          console.log('Media library permission denied.');
+          return;
+        }
 
+        const result = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          quality: 1,
+        });
 
+        if (!result.canceled && result.assets?.length) {
+          selectedUri = await ensureFileUri(result.assets[0].uri);
+        }
+      }
 
+      if (type === 'document') {
+        const result = await DocumentPicker.getDocumentAsync({
+          copyToCacheDirectory: true,
+          multiple: false,
+          type: ['image/*', 'application/pdf'],
+        });
 
+        const documentAsset = Array.isArray(result.assets) ? result.assets[0] : result;
 
-    return (
-        <Modal visible={isVisible} transparent animationType="fade" onRequestClose={onClose}>
-            <View style={styles.overlay}>
-                <Animated.View style={[styles.bottomSheet, { transform: [{ translateY: slideAnim }], backgroundColor: theme.background }]}>
-                    <Text style={TextStyle(theme).LogoutText}>Choose a File</Text>
+        if (documentAsset && documentAsset.uri && documentAsset.type !== 'cancel') {
+          selectedUri = await ensureFileUri(documentAsset.uri);
+        }
+      }
 
-                    <View style={styles.buttonRow}>
-                        <TouchableOpacity
-                            onPress={() => {
-                                console.log("Camera button pressed");
-                                handleFileSelection("camera");
-                            }}
-                            style={[
-                                styles.button,
-                            ]}
-                        >
-                            <Text style={styles.buttonText}>Take Photo</Text>
-                        </TouchableOpacity>
+      if (selectedUri) {
+        console.log('File selected:', selectedUri);
+        onFileSelect?.(selectedUri);
+      }
+    } catch (error) {
+      console.log('Error selecting media:', error);
+    } finally {
+      resetPickingFlagWhenActive();
+      if (Platform.OS !== 'android') {
+        // iOS does not always trigger background/active transitions
+        isPickingMedia.current = false;
+      }
+    }
+  };
 
-                        <TouchableOpacity
-                            onPress={() => {
-                                console.log("Gallery button pressed");
-                                handleFileSelection("gallery");
-                            }}
-                            style={[
-                                styles.button,
-                            ]}
-                        >
-                            <Text style={styles.buttonText}>From Gallery</Text>
-                        </TouchableOpacity>
-                    </View>
+  return (
+    <Modal visible={isVisible} transparent animationType="fade" onRequestClose={onClose}>
+      <TouchableOpacity 
+        style={styles.overlay} 
+        activeOpacity={1} 
+        onPress={onClose}
+      >
+        <TouchableOpacity activeOpacity={1} onPress={(e) => e.stopPropagation()}>
+          <Animated.View
+            style={[
+              styles.bottomSheet,
+              { transform: [{ translateY: slideAnim }], backgroundColor: theme.background },
+            ]}
+          >
+            <Text style={TextStyle(theme).LogoutText}>Choose a File</Text>
 
-                </Animated.View>
+            <View style={styles.buttonRow}>
+              <TouchableOpacity onPress={() => handleFileSelection('camera')} style={styles.button}>
+                <Text style={styles.buttonText}>Take Photo</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity onPress={() => handleFileSelection('gallery')} style={styles.button}>
+                <Text style={styles.buttonText}>From Gallery</Text>
+              </TouchableOpacity>
             </View>
-        </Modal>
 
-    );
+            <TouchableOpacity onPress={() => handleFileSelection('document')} style={[styles.button, styles.fullWidth]}>
+              <Text style={styles.buttonText}>Choose Document</Text>
+            </TouchableOpacity>
+          </Animated.View>
+        </TouchableOpacity>
+      </TouchableOpacity>
+    </Modal>
+  );
 };
 
 const styles = {
-    buttonRow: {
-        flexDirection: "row", // ✅ Align buttons in a row
-        justifyContent: "space-between", // ✅ Space between buttons
-        alignItems: "center",
-        marginVertical: 10,
-    },
-    button: {
-        backgroundColor: "#FD5",  // ✅ Yellow shade color
-        paddingVertical: 12,
-        paddingHorizontal: 20,
-        borderRadius: 10,
-        alignItems: "center",
-        justifyContent: "center",
-        flex: 1,  // ✅ Make buttons flexible
-        marginHorizontal: 5, // ✅ Add spacing between buttons
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.2,
-        shadowRadius: 3,
-        elevation: 4,  // ✅ Adds shadow for Android
-    },
-    buttonText: {
-        color: "#000",  // ✅ Black text for contrast
-        fontSize: 16,
-        fontFamily: 'DMSans-Medium',
-        textAlign: "center",
-    },
-    disabledButton: {
-        backgroundColor: "#DDD",  // ✅ Gray when disabled
-    },
-    space: { height: 10 },
-    overlay: {
-        flex: 1,
-        backgroundColor: "rgba(0, 0, 0, 0.5)",
-        justifyContent: "flex-end",
-    },
-    bottomSheet: {
-        padding: 20,
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        alignItems: "center",
-    },
-    rowButton: {
-        width: "100%",
-        flexDirection: "column",
-        alignItems: "center",
-    },
-    option: {
-        padding: 15,
-        width: "100%",
-        alignItems: "center",
-        borderBottomWidth: 1,
-        borderBottomColor: "#ccc",
-    },
-    optionText: {
-        fontSize: 18,
-        color: "#000",
-    },
+  buttonRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginVertical: 10,
+  },
+  button: {
+    backgroundColor: '#FD5',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: 1,
+    marginHorizontal: 5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 3,
+    elevation: 4,
+  },
+  fullWidth: {
+    marginTop: 10,
+    width: '95%',
+    alignSelf: 'center',
+    flex: 0,
+    marginHorizontal: 0,
+  },
+  buttonText: {
+    color: '#000',
+    fontSize: 16,
+    fontFamily: 'DMSans-Medium',
+    textAlign: 'center',
+  },
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  bottomSheet: {
+    padding: 20,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    alignItems: 'center',
+  },
 };
 
 export default FilePickerBottomSheet;

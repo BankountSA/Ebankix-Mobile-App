@@ -54,10 +54,11 @@ const Exchange = () => {
   try {
     base64UserId = btoa(userData.id);
   } catch (e) {
-    console.error("Error encoding user id to base64:", userData.id, e);
+    ("Error encoding user id to base64:", userData.id, e);
   }
 
-  const SwapURL = 'http://134.209.154.74/ebankix/widget';
+  // const SwapURL = 'https://new.demozab.com/ebankix/widget';
+ const SwapURL = 'http://swapwidget.ebankix.com/';
   const encodedUserId = base64UserId;
   const fullUri = `${SwapURL}?userid=${encodedUserId}`;
 
@@ -75,13 +76,11 @@ const Exchange = () => {
         domStorageEnabled={true}
         onError={(syntheticEvent) => {
           const { nativeEvent } = syntheticEvent;
-          console.error("WebView Error:", nativeEvent);
           alert(`Error loading page: ${nativeEvent.description}`);
         }}
 
         onHttpError={(syntheticEvent) => {
           const { nativeEvent } = syntheticEvent;
-          console.error("HTTP Error:", nativeEvent.statusCode);
           alert(`HTTP error: ${nativeEvent.statusCode}`);
         }}
 

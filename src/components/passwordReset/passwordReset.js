@@ -1,20 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import {
-    View,
-    Text,
-    StyleSheet,
-    StatusBar,
-    SafeAreaView,
-    TextInput,
-    TouchableOpacity,
-    ScrollView,
-    Alert,
-    Modal,
-    Animated,
-    Easing,
-    BackHandler,
-
-} from 'react-native';
+import { View, Text, StyleSheet, StatusBar, TextInput, TouchableOpacity, ScrollView, Alert, Modal, Animated, Easing, BackHandler } from 'react-native';
 import { getUserData, setUserData } from '../../utils/storage';
 import { Formik } from 'formik';
 import EyeIcon from '../../styles/commonSVG/login/eye';
@@ -32,7 +17,7 @@ import { useTheme } from '../../context/ThemeProvider';
 import ToastNotification from '../../utils/toast/toastNotification';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Animatable from 'react-native-animatable';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const PasswordReset = ({ navigation }) => {
 
@@ -40,13 +25,8 @@ const PasswordReset = ({ navigation }) => {
     const { theme, isLightTheme } = useTheme();
     const [isPasswordVisible, setIsPasswordVisible] = useState(false);
     const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] = useState(false);
-
     const [isResetForm, setIsResetForm] = useState(false);
-
-
     const [userData, setUserData] = useState({ email: '' });
-
-
 
     useEffect(() => {
 
@@ -57,10 +37,8 @@ const PasswordReset = ({ navigation }) => {
 
         const backHandler = BackHandler.addEventListener("hardwareBackPress", backAction);
 
-        return () => backHandler.remove(); // Cleanup listener on unmount
+        return () => backHandler.remove(); 
     }, []);
-
-
 
     useFocusEffect(
         React.useCallback(() => {
@@ -68,7 +46,7 @@ const PasswordReset = ({ navigation }) => {
                 const data = await getUserData();
                 if (data) {
                     console.log('Fetched userData:', data);
-                    setUserData(data);  // ✅ Ensure it updates state
+                    setUserData(data);  
                 }
             };
 
@@ -82,11 +60,9 @@ const PasswordReset = ({ navigation }) => {
         setIsPasswordVisible(!isPasswordVisible);
     };
 
-
     const toggleConfirmPasswordVisibility = () => {
         setIsConfirmPasswordVisible(!isConfirmPasswordVisible);
     };
-
 
     const handleResetFormStep = () => {
         setIsResetForm(true);
@@ -316,7 +292,6 @@ const PasswordReset = ({ navigation }) => {
                                                 </Animatable.View>
                                             </View>);
 
-
                                     }
 
                                     }
@@ -399,7 +374,7 @@ const styles = StyleSheet.create({
     eyeIcon: {
         position: 'absolute',
         right: 20,
-        top: 18,
+        top: 12,
         width: 20,
         height: 20,
         resizeMode: 'contain',

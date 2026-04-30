@@ -1,5 +1,7 @@
 export class FileDetailsData {
-    constructor(userId, proofImage, proofImageSize, createdAt) {
+    constructor(id, userId, proofImage, proofImageSize, createdAt) {
+
+        this.id = id;
         this.userId = userId;
         this.proofImage = proofImage;
         this.proofImageSize = proofImageSize;
@@ -8,6 +10,7 @@ export class FileDetailsData {
 
     static fromJson(json) {
         return new FileDetailsData(
+            json.id,
             json.user_id,
             json.proof_image,
             json.proof_image_size,

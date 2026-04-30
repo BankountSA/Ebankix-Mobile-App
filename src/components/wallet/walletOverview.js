@@ -1,4 +1,4 @@
-import { View, Text, StatusBar, SafeAreaView, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput } from 'react-native';
+import { View, Text, StatusBar, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput } from 'react-native';
 import React, { useState, useEffect, useRef } from 'react';
 import TextStyle from '../../styles/TextStyle/textStyle';
 import { useTheme } from '../../context/ThemeProvider';
@@ -8,12 +8,10 @@ import DarkCheckIcon from '../../styles/commonSVG/register/darkCheck';
 import { useNavigation } from '@react-navigation/native'; // Import navigation
 import LightBackIcon from '../../styles/commonSVG/light/lightBack';
 import DarkBackIcon from '../../styles/commonSVG/dark/darkBack';
-
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
-
 
 export default function WalletOverview() {
   const [currentTab, setCurrentTab] = useState('Home');
@@ -22,13 +20,11 @@ export default function WalletOverview() {
   const [bounceValueDeposit] = useState(new Animated.Value(1));
   const [bounceValueWithdraw] = useState(new Animated.Value(1)); // Initial value of scale
 
-
   const navigation = useNavigation(); // Initialize navigation
 
   const [isSelected, setSelection] = useState(false);
 
   const [searchText, setSearchText] = useState(''); // Add state for managing TextInput
-
 
   const bounceAndNavigateDeposit = () => {
     navigation.navigate('Deposit');
@@ -195,7 +191,6 @@ export default function WalletOverview() {
                   </View>
                 </View>
 
-
                 <View style={styles.spaceVerticalSmall} />
 
                 <View style={styles.rowStyle}>
@@ -237,10 +232,8 @@ export default function WalletOverview() {
                       </View>
                     </View>
 
-
                   </View>
                 </View>
-
 
               </View>
 
@@ -393,7 +386,6 @@ const styles = StyleSheet.create({
     elevation: 8
 
   },
-
 
   rowStyle: {
     flexDirection: 'row',

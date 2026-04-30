@@ -1,12 +1,13 @@
-import { ServerException, UnauthorisedException, NotFoundException } from '../../../utils/exception';
-import { DownloadFileAPI, FileDetailsAPI, ProofImageUploadAPI } from '../../../api_service/service';
+import { ServerException, UnauthorisedException, NotFoundException, BadRequestException } from '../../../utils/exception';
+import { DownloadFileAPI, FileDeleteAPI, FileDeleteConfig, FileDetailsAPI, ProofImageUploadAPI } from '../../../api_service/service';
 import { FileDetailResponse } from '../../../model/myAccount/file/fileDetailsModel';
 import { FileUploadResponse } from '../../../model/myAccount/file/uploadFileModel';
 import { Platform, ToastAndroid, Alert } from 'react-native';
-import { downloadFile } from 'react-native-fs';
+import { AppSettingsResponse } from '../../../model/myAccount/file/filedeleteConfigModel';
+import { FileDelete } from '../../../model/myAccount/file/filedeleteModel';
 
 
-export const handleFileDetails = async (setLoading, setData) => {
+export const handleFileDetails = async (setLoading, setData, toastRef) => {
 
     console.log('handleFileDetails called with:');
     setLoading(true);
@@ -30,7 +31,12 @@ export const handleFileDetails = async (setLoading, setData) => {
     } catch (error) {
         setLoading(false);
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+            return;
+            // toastRef.current?.show(error.message, 'error', 400);
+        } else if (error instanceof BadRequestException) {
+            const errorMessage = error.data?.error;
+            console.log('Final Error Message filedetails:', errorMessage);
+            toastRef.current?.show(errorMessage, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {
@@ -49,11 +55,23 @@ export const handleProofUpload = async (values, resetForm, setLoading, navigatio
         setLoading(true);
         const formData = new FormData();
 
+        const getMimeType = (fileExtension) => {
+            const map = {
+                pdf: "application/pdf",
+                doc: "application/msword",
+                docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                jpg: "image/jpeg",
+                jpeg: "image/jpeg",
+                png: "image/png",
+            };
+            return map[fileExtension] || "application/octet-stream"; // fallback
+        };
 
         const appendFileToFormData = (key, file) => {
             if (file && file.uri) {
                 const fileExtension = file.uri.split(".").pop().toLowerCase();
-                const fileType = fileExtension === "pdf" ? "application/pdf" : `image/${fileExtension}`;
+                //const fileType = fileExtension === "pdf" ? "application/pdf" : `image/${fileExtension}`;
+                const fileType = getMimeType(fileExtension);
 
                 formData.append(key, {
                     uri: file.uri,
@@ -76,17 +94,17 @@ export const handleProofUpload = async (values, resetForm, setLoading, navigatio
             toastRef.current.show(parsedResponse.message, 'success', 400);
             setTimeout(async () => {
                 try {
-                    await handleFileDetails(setLoading, setData);
-                    resetForm();
+                    await handleFileDetails(setLoading, setData, toastRef);
                 } catch (error) {
-                    console.error('Error in handleFileDetails:', error);
+                    console.log('Error in handleFileDetails:', error);
                 }
             }, 2000);
         }
     } catch (error) {
         setLoading(false);
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+            return;
+            //toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {
@@ -102,30 +120,107 @@ export const handleProofUpload = async (values, resetForm, setLoading, navigatio
 export const handleDownloadFile = async ({ filename }, setLoading, toastRef) => {
     console.log('handleDownloadFile called with filename:', filename);
     setLoading(true);
-  
+
     try {
-      const filePath = await DownloadFileAPI(filename);
-      setLoading(false);
-  
-      if (filePath) {
-        const message = `File downloaded to ${filePath}`;
-        if (Platform.OS === 'android') {
-          ToastAndroid.show(message, ToastAndroid.LONG);
-        } else {
-          Alert.alert('Download Complete', message);
+        const filePath = await DownloadFileAPI(filename);
+        setLoading(false);
+
+        if (filePath) {
+            const message = `File downloaded to ${filePath}`;
+            if (Platform.OS === 'android') {
+                ToastAndroid.show(message, ToastAndroid.LONG);
+            } else {
+                Alert.alert('Download Complete', message);
+            }
         }
-      }
     } catch (error) {
-      setLoading(false);
-  
-      if (error instanceof UnauthorisedException) {
-        toastRef.current?.show(error.message, 'error', 400);
-      } else if (error instanceof NotFoundException) {
-        toastRef.current?.show(error.message, 'error', 400);
-      } else if (error instanceof ServerException) {
-        toastRef.current?.show(error.message, 'error', 400);
-      } else {
-        toastRef.current?.show('An unexpected error occurred.', 'error', 400);
-      }
+        setLoading(false);
+
+        if (error instanceof UnauthorisedException) {
+            return;
+            // toastRef.current?.show(error.message, 'error', 400);
+        } else if (error instanceof NotFoundException) {
+            toastRef.current?.show(error.message, 'error', 400);
+        } else if (error instanceof ServerException) {
+            toastRef.current?.show(error.message, 'error', 400);
+        } else {
+            toastRef.current?.show('An unexpected error occurred.', 'error', 400);
+        }
     }
-  };
+};
+
+export const handleFileConfig = async (setIsDeleteOption, toastRef) => {
+
+    try {
+        console.log('handleFileConfig called with: two');
+
+        const response = await FileDeleteConfig.fileDelete();
+
+        console.log('FileDeleteConfig response:', response);
+
+        console.log('Response Data:', response.data);
+        console.log('Success here is:', response.data.success);
+
+        if (response.data.success === true) {
+            const parsedResponse = AppSettingsResponse.fromJson(response.data);
+            console.log('Parsed Response:', parsedResponse);
+            setIsDeleteOption(parsedResponse.data.isUserRemove);
+        }
+
+    } catch (error) {
+        if (error instanceof UnauthorisedException) {
+            return;
+            // toastRef.current?.show(error.message, 'error', 400);
+        } else if (error instanceof NotFoundException) {
+            toastRef.current?.show(error.message, 'error', 400);
+        } else if (error instanceof ServerException) {
+            toastRef.current?.show(error.message, 'error', 400);
+        } else {
+            toastRef.current?.show(error.message, 'error', 400);
+        }
+    }
+};
+
+
+export const handleDeleteFile = async ({ fileID }, setLoading, setData, toastRef) => {
+    setLoading(true);
+
+    try {
+        console.log('file delete called with: two');
+
+        const response = await FileDeleteAPI.deleteFile(fileID);
+
+        console.log('file delete response:', response);
+
+        console.log('Response Data:', response.data);
+        console.log('Success here is:', response.data.success);
+        setLoading(false);
+
+        if (response.data.success === true) {
+            const parsedResponse = FileDelete.fromJson(response.data);
+            setTimeout(() => {
+                toastRef.current.show(parsedResponse.message, 'success', 400);
+            }, 500);
+            setTimeout(() => {
+                handleFileDetails(setLoading, setData, toastRef);
+            }, 1500);
+        }
+
+
+
+    } catch (error) {
+        setLoading(false);
+
+        if (error instanceof UnauthorisedException) {
+            return;
+            // toastRef.current?.show(error.message, 'error', 400);
+        } else if (error instanceof NotFoundException) {
+            toastRef.current?.show(error.message, 'error', 400);
+        } else if (error instanceof ServerException) {
+            toastRef.current?.show(error.message, 'error', 400);
+        } else {
+            toastRef.current?.show(error.message, 'error', 400);
+        }
+    }
+};
+

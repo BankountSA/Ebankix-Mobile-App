@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
-import { 
-  View, 
-  TextInput, 
-  Animated, 
-  StyleSheet, 
-  TouchableOpacity 
+import {
+  View,
+  TextInput,
+  Animated,
+  StyleSheet,
+  Pressable,
 } from "react-native";
 import { useTheme } from "../context/ThemeProvider";
 import TextStyle from "../styles/TextStyle/textStyle";
@@ -15,6 +15,7 @@ const SearchBar = ({ label, onSearch }) => {
   const [searchText, setSearchText] = useState("");
   const [isFocused, setIsFocused] = useState(false);
   const labelPosition = useRef(new Animated.Value(0)).current;
+  const inputRef = useRef(null);
 
   useEffect(() => {
     Animated.timing(labelPosition, {
@@ -26,13 +27,17 @@ const SearchBar = ({ label, onSearch }) => {
 
   return (
     <View style={styles.container}>
-      <View style={[
-        styles.searchContainer,
-        { 
-          backgroundColor: theme.contentBox, 
-          borderColor: isFocused ? "#FFDD55" :'#F5F5F5',
-        }
-      ]}>
+      <Pressable
+        onPress={() => inputRef.current?.focus()}
+        style={({ pressed }) => [
+          styles.searchContainer,
+          {
+            backgroundColor: theme.contentBox,
+            borderColor: isFocused ? "#FFDD55" : "#F5F5F5",
+            opacity: pressed ? 0.95 : 1,
+          },
+        ]}
+      >
         <View style={styles.iconContainer}>
           <SearchIcon />
         </View>
@@ -45,12 +50,16 @@ const SearchBar = ({ label, onSearch }) => {
               backgroundColor: theme.contentBox,
               top: labelPosition.interpolate({
                 inputRange: [0, 1],
-                outputRange: [15, -5], // Matches dropdown label movement
+                outputRange: [15, -5],
               }),
-              fontSize: labelPosition.interpolate({
-                inputRange: [0, 1],
-                outputRange: [16, 12], // Matches dropdown label size
-              }),
+              transform: [
+                {
+                  scale: labelPosition.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [1, 0.85],
+                  }),
+                },
+              ],
               color: isFocused ? "#FFDD55" : "#848484",
             },
           ]}
@@ -58,8 +67,8 @@ const SearchBar = ({ label, onSearch }) => {
           {label}
         </Animated.Text>
 
-        {/* Search Input */}
         <TextInput
+          ref={inputRef}
           style={[styles.input, TextStyle(theme).selectedDropdownText]}
           value={searchText}
           onChangeText={(text) => {
@@ -69,10 +78,10 @@ const SearchBar = ({ label, onSearch }) => {
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
           placeholder=""
-          selectionColor='#ffdd55'
+          selectionColor="#FFDD55"
           placeholderTextColor={theme.text.heading}
         />
-      </View>
+      </Pressable>
     </View>
   );
 };
@@ -84,30 +93,30 @@ const styles = StyleSheet.create({
   searchContainer: {
     borderWidth: 1,
     borderRadius: 5,
-    paddingVertical: 5, 
-    paddingHorizontal: 15, 
-    position: "relative",
-    height: 45, 
+    paddingVertical: 5,
+    paddingHorizontal: 15,
+    height: 45,
     flexDirection: "row",
     alignItems: "center",
+    position: "relative",
   },
   iconContainer: {
     marginRight: 10,
-    marginTop:5,
-    justifyContent:'center',
-    alignItems:'center'
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 5,
   },
   label: {
     position: "absolute",
-    left: 40, // Adjusted to align with input text
+    left: 40,
     paddingHorizontal: 3,
-    
     zIndex: 10,
+    pointerEvents: "none",
   },
   input: {
-    fontSize: 14, 
-    flex: 1, // Allow input to take remaining space
-    padding: 0, 
+    fontSize: 14,
+    flex: 1,
+    padding: 0,
   },
 });
 

@@ -1,19 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  Image,
-  StyleSheet,
-  FlatList,
-  View,
-  Text,
-  StatusBar,
-  TouchableOpacity,
-  Dimensions,
-  Button,
-  ImageBackground,
-  SafeAreaView
-} from 'react-native';
+import { Image, StyleSheet, FlatList, View, Text, StatusBar, TouchableOpacity, Dimensions, Button, ImageBackground } from 'react-native';
 import { widthPercentageToDP as wp, heightPercentageToDP as hp } from 'react-native-responsive-screen';
 import { ScaledSheet, scale, moderateScale, verticalScale } from 'react-native-size-matters';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import MySvgImage from '../styles/commonSVG/intro/MySvgImage';
 import ArrowOne from '../styles/commonSVG/intro/ArrowOne';
@@ -26,6 +15,7 @@ import Animated, {
   Extrapolation, useAnimatedStyle
 } from 'react-native-reanimated';
 
+
 import { useTheme } from '../context/ThemeProvider';
 import MySvgImageDark from '../styles/commonSVG/intro/dark/MySvgImageDark';
 import ArrowThreeDark from '../styles/commonSVG/intro/dark/ArrowThreeDark';
@@ -36,15 +26,9 @@ import { gestureHandlerRootHOC } from 'react-native-gesture-handler';
 
 const { width, height } = Dimensions.get('window');
 
-
-
-
-
-
 const BUTTON_WIDTH = wp('100%');
 const BUTTON_HEIGHT = hp('10%');
 const SWIPE_BUTTON_WIDTH = wp('20%');
-
 
 const slides = [
   {
@@ -144,7 +128,6 @@ const Slide = ({ item, isLightTheme, currentIndex, slideIndex }) => {
         </View>
       )}
 
-
     </View>
   );
 };
@@ -160,7 +143,6 @@ const IntroSlider = ({ navigation }) => {
   const [swipeStatusMessage, setSwipeStatusMessage] = useState(defaultStatusMessage);
   const [currentSlideIndex, setCurrentSlideIndex] = React.useState(0);
   const ref = React.useRef();
-
 
   useEffect(() => {
     if (toggled) {
@@ -197,8 +179,6 @@ const IntroSlider = ({ navigation }) => {
 
     
 
-
-
   const AnimatedStyles = {
     swipeStyle: useAnimatedStyle(() => ({
       transform: [{ translateX: X.value }],
@@ -215,10 +195,6 @@ const IntroSlider = ({ navigation }) => {
       width: X.value + SWIPE_BUTTON_WIDTH / 2,
     })),
   };
-
-
-
-
 
   setInterval(() => setSwipeStatusMessage(defaultStatusMessage), 5000);
 
@@ -246,7 +222,7 @@ const IntroSlider = ({ navigation }) => {
 
   const Footer = ({ theme, isLightTheme }) => (
     <View style={styles.footerContainer} pointerEvents="auto">
-      <View style={{ marginTop: verticalScale(25), }}>
+      <View style={{ marginTop: verticalScale(1), }}>
         <Animated.View style={[styles.swipeContainer, AnimatedStyles.swipeContainer]}>
           <ImageBackground
             source={isLightTheme ? require('../../assets/intro/light/swipe-bg-light.png') : require('../../assets/intro/dark/swipe-bg-dark.png')}
@@ -260,8 +236,6 @@ const IntroSlider = ({ navigation }) => {
                 {isLightTheme ? <MySvgImage /> : <MySvgImageDark />}
               </Animated.View>
             </GestureDetector>
-
-
 
             {/* Animated Arrow Icons */}
             <View style={styles.arrowsContainer}>
@@ -313,7 +287,6 @@ const IntroSlider = ({ navigation }) => {
           }
         />
 
-
         {/* <View style = {styles.wrapper}>
         <SwipeButton thumbIconImageSource={thumbIcon} railBackgroundColor="#ffffff"   label=""  // or label={null}
  />
@@ -324,7 +297,6 @@ const IntroSlider = ({ navigation }) => {
     </SafeAreaView>
   );
 };
-
 
 const styles = StyleSheet.create({
   slideContainer: {
@@ -353,7 +325,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     resizeMode: 'contain',
   },
-
 
   headerContainer: {
     // height: height * 0,

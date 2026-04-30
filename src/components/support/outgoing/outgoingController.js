@@ -1,10 +1,10 @@
 import { CreateTicketAPI, SupportTicketWithFilter } from "../../../api_service/service";
 import { AddTicketResponse } from "../../../model/support/addTicket";
 import { TicketList } from "../../../model/support/ticketList";
-import { UnauthorisedException, n, NotFoundException, ServerException, FetchDataException, BadRequestException } from "../../../utils/exception";
+import { UnauthorisedException, NotFoundException, ServerException, FetchDataException, BadRequestException } from "../../../utils/exception";
 import { handleTicketList } from "../supportController";
 
-export const handleCreateTicket = async (values, resetForm, setLoading, navigation, toastRef, setCreateTicket, setData) => {
+export const handleCreateTicket = async (values, resetForm, setLoading, navigation, toastRef, setCreateTicket, setData, setTicketIds) => {
   console.log('handleCreateTicket called with:', values);
 
   try {
@@ -27,7 +27,7 @@ export const handleCreateTicket = async (values, resetForm, setLoading, navigati
       }, 500);
 
       setTimeout(() => {
-        handleTicketList('outgoing', setData, setLoading, toastRef);
+        handleTicketList('outgoing', setData, setLoading, toastRef, setTicketIds);
       }, 1500);
 
       resetForm();
@@ -36,7 +36,8 @@ export const handleCreateTicket = async (values, resetForm, setLoading, navigati
     setLoading(false);
 
     if (error instanceof UnauthorisedException) {
-      toastRef.current?.show(error.message, 'error', 400);
+      return;
+      //toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof BadRequestException) {
       const errorMessage = error.data?.error || error.message || 'Bad Request';
       console.log('Final Error Message:', errorMessage);
@@ -51,7 +52,7 @@ export const handleCreateTicket = async (values, resetForm, setLoading, navigati
   }
 };
 
-export const handleTicketListWithFilter = async (type, fromDate, toDate, setData, setFilteredData, setLoading) => {
+export const handleTicketListWithFilter = async (type, fromDate, toDate, setData, setFilteredData, setLoading, toastRef) => {
   console.log('handleTicketList with filter called with:', type,  fromDate, toDate);
   setLoading(true);
 
@@ -87,7 +88,8 @@ export const handleTicketListWithFilter = async (type, fromDate, toDate, setData
     setLoading(false);
 
     if (error instanceof UnauthorisedException) {
-      toastRef.current?.show(error.message, 'error', 400);
+     return;
+      // toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof NotFoundException) {
       toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof ServerException) {

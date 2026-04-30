@@ -55,7 +55,9 @@ export const handleEnableEMail2FA = async (values, resetForm, setLoading, naviga
     setLoading(false);
 
     if (error instanceof UnauthorisedException) {
-      toastRef.current?.show(error.message, 'error', 400);
+
+      return;
+      // toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof BadRequestException) {
       const errorMessage = error.data?.error || error.message || 'Bad Request';
       console.log('Final Error Message:', errorMessage);
@@ -69,9 +71,6 @@ export const handleEnableEMail2FA = async (values, resetForm, setLoading, naviga
     }
   }
 };
-
-
-
 
 export const handleResendEmailOTP = async (setLoading, toastRef) => {
 
@@ -103,7 +102,9 @@ export const handleResendEmailOTP = async (setLoading, toastRef) => {
     setLoading(false);
 
     if (error instanceof UnauthorisedException) {
-      toastRef.current?.show(error.message, 'error', 400);
+      return;
+
+      //  toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof NotFoundException) {
       toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof ServerException) {

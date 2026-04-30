@@ -1,4 +1,4 @@
-import { View, Text, Modal, StatusBar, SafeAreaView, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
+import { View, Text, Modal, StatusBar, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import TextStyle from '../../styles/TextStyle/textStyle';
 import { useTheme } from '../../context/ThemeProvider';
@@ -21,14 +21,12 @@ import SelectIconDark from '../../styles/commonSVG/reqNewAcc/dark/selectIconDark
 import DeselectIconDark from '../../styles/commonSVG/reqNewAcc/dark/deSelectIconDark';
 import SelectIconLight from '../../styles/commonSVG/reqNewAcc/selectIcon';
 import DeselectIconLight from '../../styles/commonSVG/reqNewAcc/deSelectIcon';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
 export default function ReqNewAcc() {
-
 
     const { theme, isLightTheme } = useTheme();
     const navigation = useNavigation(); // Initialize navigation
@@ -39,24 +37,20 @@ export default function ReqNewAcc() {
     const [isCompanyNameDropdownVisible, setIsCompanyNameDropdownVisible] = useState(false);
     const [isCorpAccTypeDropdownVisible, setIsCorpAccTypeDropdownVisible] = useState(false);
 
-
     const [accTypeData, setAccTypeData] = useState([]);
     const [companyNameData, setCompanyNameData] = useState([]);
     const [corpAccTypeData, setCorpAccTypeData] = useState([]);
     const [corpAcc, setCorpAcc] = useState("no");
 
-
-
     useFocusEffect(
         useCallback(() => {
-            handleAccountDetail(setIsLoading, setAccTypeData, setCompanyNameData, setCorpAccTypeData);
+            handleAccountDetail(setIsLoading, setAccTypeData, setCompanyNameData, setCorpAccTypeData, toastRef);
         }, [])
     );
 
     const toggleCheckbox = () => {
         setCorpAcc((prev) => (prev === "yes" ? "no" : "yes"));
     };
-
 
     const accType = accTypeData.length
         ? accTypeData.map((item) => ({
@@ -84,7 +78,6 @@ export default function ReqNewAcc() {
         }))
         : [{ id: '0', label: 'No Account Type found' }];
 
-
     const handleBackToMainPage = () => {
         navigation.reset({
             index: 0,
@@ -102,7 +95,6 @@ export default function ReqNewAcc() {
 
         return () => backHandler.remove();
     }, []);
-
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
@@ -134,7 +126,6 @@ export default function ReqNewAcc() {
                                 ? (isLightTheme ? <SelectIconLight /> : <SelectIconDark />)
                                 : (isLightTheme ? <DeselectIconLight /> : <DeselectIconDark />)
                             }
-
 
                         </TouchableOpacity>
                         <View style={styles.spaceBtwText} />
@@ -227,7 +218,6 @@ export default function ReqNewAcc() {
                                                 <View style={styles.space} />
                                                 <SubmitButton onPress={handleSubmit} title="Submit" />
                                             </View>
-
 
                                             <Modal visible={isCompanyNameDropdownVisible} transparent animationType="fade">
                                                 <TouchableOpacity style={styles.modalOverlay} onPress={() => setIsCompanyNameDropdownVisible(false)}>
@@ -337,8 +327,6 @@ export default function ReqNewAcc() {
                                                 <SubmitButton onPress={handleSubmit} title="Submit" />
                                             </View>
 
-
-
                                             <Modal visible={isAccTypeDropdownVisible} transparent animationType="fade">
                                                 <TouchableOpacity style={styles.modalOverlay} onPress={() => setIsAccTypeDropdownVisible(false)}>
                                                     <View style={styles.modalContent}>
@@ -379,7 +367,6 @@ export default function ReqNewAcc() {
         </SafeAreaView>
     );
 }
-
 
 const styles = StyleSheet.create({
     dropdownBank: (theme) => ({
@@ -744,7 +731,6 @@ const styles = StyleSheet.create({
         padding: 15,
     },
 
-
     modalItem: {
         padding: 15,
         borderBottomWidth: 1,
@@ -797,6 +783,5 @@ const styles = StyleSheet.create({
         color: "#000",
         fontWeight: "bold",
     },
-
 
 });

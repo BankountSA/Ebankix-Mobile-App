@@ -1,4 +1,4 @@
-import { View, Text, StatusBar, SafeAreaView, Image, TouchableWithoutFeedback, TouchableOpacity, Animated, KeyboardAvoidingView, Platform, Keyboard, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput } from 'react-native';
+import { View, Text, StatusBar, Image, TouchableWithoutFeedback, TouchableOpacity, Animated, KeyboardAvoidingView, Platform, Keyboard, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput } from 'react-native';
 import React, { useState, useEffect, useRef } from 'react';
 import TextStyle from '../../../styles/TextStyle/textStyle';
 import { useTheme } from '../../../context/ThemeProvider';
@@ -15,16 +15,14 @@ import SmileyIconLight from '../../../styles/commonSVG/chat/light/smileyLight';
 import SmileyIconDark from '../../../styles/commonSVG/chat/dark/smileyDark';
 import LightBackIcon from '../../../styles/commonSVG/light/lightBack';
 import DarkBackIcon from '../../../styles/commonSVG/dark/darkBack';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
 const ListItem = ({ item, isVisible }) => {
 
     const { theme, isLightTheme } = useTheme();
-
 
     const navigation = useNavigation(); // Initialize navigation
 
@@ -33,10 +31,9 @@ const ListItem = ({ item, isVisible }) => {
         transform: [{ scale: withTiming(isVisible ? 1 : 0.6) }],
     }));
 
-
-
     return (
-        <Animated.View style={rStyle}>
+        // <Animated.View style={rStyle}>
+         <Animated.View>
 
             {item.reply && (
                 <>
@@ -49,10 +46,10 @@ const ListItem = ({ item, isVisible }) => {
                         <View style={styles.spaceWidth} />
                         <View style={{ flexDirection: 'column', marginTop: 5 }}>
                             <View style={[styles.horizontalCardContainer, { backgroundColor: theme.incomingChatBox}]}>
-                                <Text style={TextStyle(theme).editProfileText}>{item.reply}</Text>
+                                <Text style={TextStyle(theme).chatBoxText}>{item.reply}</Text>
                             </View>
                             <View style={styles.spaceHeight} />
-                            <View style={{ justifyContent: 'flex-end', alignItems: 'flex-end' }}>
+                            <View style={{ justifyContent: 'flex-end', alignItems: 'flex-end', paddingRight:30 }}>
                                 <Text style={TextStyle(theme).timeText}>{item.createdAt.split(" ").slice(1).join(" ")}</Text>
                             </View>
                         </View>
@@ -81,7 +78,6 @@ const ListItem = ({ item, isVisible }) => {
                     </View>
                 </>
 
-
             )} */}
             <View style={styles.spaceHeight} />
         </Animated.View>
@@ -103,17 +99,12 @@ export default function InChatView() {
     const [isLoading, setIsLoading] = useState(false);
 
     useEffect(() => {
-        handleViewChat({ ticketId: itemId }, setData, setIsLoading);
+        handleViewChat({ ticketId: itemId }, setData, setIsLoading, toastRef);
     }, []);
-
 
     const onViewableItemsChanged = ({ viewableItems }) => {
         setViewableItems(viewableItems.map((item) => item.item.id));
     };
-
-
-
-
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
@@ -155,16 +146,10 @@ export default function InChatView() {
                 </View>
             </View>
 
-
-
-
-
         </SafeAreaView>
-
 
     );
 }
-
 
 const styles = StyleSheet.create({
     header: {
@@ -230,9 +215,10 @@ const styles = StyleSheet.create({
         height: 400,
     },
     horizontalCardContainer: {
-        width: '100%',
+        width: '90%',
         padding: 10,
         borderRadius: 15,
+        alignSelf: 'flex-start', 
         borderTopLeftRadius: 0,
     },
     sendMessageContainer: {
@@ -298,8 +284,6 @@ const styles = StyleSheet.create({
         textAlign: 'left'
     },
 
-
-
     statusBg: {
         backgroundColor: '#40BF6A1A',
         borderColor: '#40BF6A',
@@ -335,7 +319,6 @@ const styles = StyleSheet.create({
         // elevation:1
     },
 
-
     subTitleBg: {
         width: screenWidth * 0.45,
         padding: 20,
@@ -367,8 +350,6 @@ const styles = StyleSheet.create({
         marginLeft: 15,
         marginRight: 40,
     },
-
-
 
     iconStyle: {
         width: 50,
@@ -477,7 +458,6 @@ const styles = StyleSheet.create({
         zIndex: 1, // Ensures content is above the background
         paddingVertical: 20,
     },
-
 
     background: {
         flex: 1,

@@ -2,7 +2,7 @@ import { ServerException, UnauthorisedException, NotFoundException } from '../..
 import { ActivityListAPI, CreateSettingsAPI, GetUserSettingsAPI, UserDetailsAPI } from '../../../api_service/service';
 import { SettingsResponse } from '../../../model/myAccount/settings/settingsModel';
 
-export const handleGetUserSettings = async (setLoading, setSettings) => {
+export const handleGetUserSettings = async (setLoading, setSettings, toastRef) => {
 
     console.log('handleGetUserSettings called with:');
     setLoading(true);
@@ -38,7 +38,8 @@ export const handleGetUserSettings = async (setLoading, setSettings) => {
         setLoading(false);
 
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+            return;
+            //toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {
@@ -82,7 +83,7 @@ export const handleSaveSettings = async (settings, setLoading, toastRef, setStat
             console.log('Parsed Response.....', parsedResponse.message);
 
 
-            toastRef.current?.show(parsedResponse.message, 'success', 400);
+            toastRef.current?.show("Settings updated Successfully!", 'success', 400);
 
           setState({
                 executed: parsedResponse.settings.internalNotificationWhenExecuted === "yes",
@@ -99,7 +100,8 @@ export const handleSaveSettings = async (settings, setLoading, toastRef, setStat
         setLoading(false);
 
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+            return;
+          //  toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {

@@ -1,4 +1,4 @@
-import { View, Text, Modal, StatusBar, SafeAreaView, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
+import { View, Text, Modal, StatusBar, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import TextStyle from '../../styles/TextStyle/textStyle';
 import { useTheme } from '../../context/ThemeProvider';
@@ -15,14 +15,11 @@ import ToastNotification from '../../utils/toast/toastNotification';
 import SimpleDatePicker from '../../utils/simpleDatePicker';
 import moment from 'moment';
 import UploadIcon from '../../styles/commonSVG/kyc/upload';
-import DocumentPicker from "react-native-document-picker";
-import ImagePicker from "react-native-image-picker";
-import { request, PERMISSIONS, RESULTS } from "react-native-permissions";
 import { getUserData, setUserData } from '../../utils/storage';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
-
 
 export default function KycOndato() {
 
@@ -46,7 +43,6 @@ export default function KycOndato() {
         }, [])
     );
 
-
     useEffect(() => {
         const backAction = () => {
             navigation.goBack();
@@ -57,8 +53,6 @@ export default function KycOndato() {
 
         return () => backHandler.remove();
     }, [navigation]);
-
-
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
@@ -105,16 +99,9 @@ export default function KycOndato() {
                             />
                         }
 
-
-
-
                     </View>
 
-
-
                 </ScrollView>
-
-
 
             </View>
             {!isLoading && (
@@ -123,7 +110,6 @@ export default function KycOndato() {
         </SafeAreaView>
     );
 }
-
 
 const styles = StyleSheet.create({
     uploadText: { color: "blue", fontSize: 16, textAlign: "center", marginTop: 20 },
@@ -523,6 +509,5 @@ const styles = StyleSheet.create({
         color: "#000",
         fontWeight: "bold",
     },
-
 
 });

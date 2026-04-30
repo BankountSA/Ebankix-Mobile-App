@@ -9,17 +9,18 @@ export class TBUErrorResponse {
         return new TBUErrorResponse(
             json.status,
             json.message,
-            json.data ? TBUErrorData.fromJson(json.data) : new TBUErrorData(null, null, null, null) // Ensure default values
+            json.data ? TBUErrorData.fromJson(json.data) : new TBUErrorData(null, null, null, null, null)
         );
     }
 }
 
 export class TBUErrorData {
-    constructor(from_account, to_account, username, amount) {
+    constructor(from_account, to_account, username, amount, error) {
         this.from_account = from_account;
         this.to_account = to_account;
         this.username = username;
         this.amount = amount;
+        this.error = error;
     }
 
     static fromJson(json) {
@@ -27,8 +28,8 @@ export class TBUErrorData {
             json?.from_account ?? null,
             json?.to_account ?? null,
             json?.username ?? null,
-            json?.amount ?? null
+            json?.amount ?? null,
+            json?.error ?? null  
         );
     }
-    
 }

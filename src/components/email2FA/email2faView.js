@@ -1,4 +1,4 @@
-import { View, Text, StatusBar, SafeAreaView, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
+import { View, Text, StatusBar, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
 import React, { useState, useEffect, useRef } from 'react';
 import TextStyle from '../../styles/TextStyle/textStyle';
 import { useTheme } from '../../context/ThemeProvider';
@@ -13,13 +13,12 @@ import { Formik } from 'formik';
 import ToastNotification from '../../utils/toast/toastNotification';
 import { widthPercentageToDP as wp, heightPercentageToDP as hp } from 'react-native-responsive-screen';
 import { ScaledSheet, scale, moderateScale, verticalScale } from 'react-native-size-matters';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
 export default function EmailTwoFA() {
-
 
     const [data, setData] = useState([]);
     const { theme, isLightTheme } = useTheme();
@@ -57,7 +56,6 @@ export default function EmailTwoFA() {
 
             <ToastNotification ref={toastRef} />
 
-
             <View style={styles.fullPadding}>
                 <View style={styles.header}>
                     <TouchableOpacity
@@ -81,7 +79,7 @@ export default function EmailTwoFA() {
                                 <View style={styles.spaceBwText} />
                                 <View style={styles.spaceBwText} />
 
-                                <Text style={TextStyle(theme).startText}>Enter your Code</Text>
+                                <Text style={TextStyle(theme).chatUserText}>Email Verfication Code</Text>
                             </View>
                         </View>
 
@@ -108,6 +106,8 @@ export default function EmailTwoFA() {
                                         onBlur={handleBlur('code')}
                                         value={values.code}
                                         keyboardType='numeric'
+                                        placeholder='Enter your code'
+                                        placeholderTextColor={isLightTheme ? '#888888' : '#666666'}
 
                                         selectionColor="#1d1d1d" />
                                     {touched.code && errors.code && (
@@ -132,9 +132,6 @@ export default function EmailTwoFA() {
                         }}
                     </Formik>
 
-
-
-
                 </ScrollView>
             </View>
             {!isLoading && (
@@ -143,7 +140,6 @@ export default function EmailTwoFA() {
         </SafeAreaView>
     );
 }
-
 
 const styles = StyleSheet.create({
 

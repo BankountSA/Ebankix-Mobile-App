@@ -1,13 +1,15 @@
 
-import { AllAccountListAPI, TbuRequestAPI, fetchTransactionFee, fetchTransactionFeeTBU } from "../../../api_service/service";
+import { AllAccountListAPI, RequestOtpAPI, SendOtpTbuAPI, TbuRequestAPI, fetchTransactionFee, fetchTransactionFeeTBU } from "../../../api_service/service";
 import { AccountResponse } from "../../../model/accountList/accountListModel";
 import { debounce } from 'lodash';
 import { TBUResponse } from "../../../model/tbu/tbuSuccessModel";
 import { UnauthorisedException, NotFoundException, ServerException, FetchDataException, BadRequestException } from "../../../utils/exception";
 import { TBUErrorResponse } from "../../../model/tbu/tbuErrorModel";
+import { OtpSettingsResponse } from "../../../model/transferRequestOtp/RequestOtpModel";
+import { TbuSendOtp } from "../../../model/tbu/tbuSendOtpModel";
 
 
-export const handleGetDebitAccountDetail = async (setLoading, setAccData) => {
+export const handleGetDebitAccountDetail = async (setLoading, setAccData, toastRef) => {
 
     console.log('handleGetAccountNum called with:');
     setLoading(true);
@@ -28,7 +30,8 @@ export const handleGetDebitAccountDetail = async (setLoading, setAccData) => {
         setLoading(false);
 
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+            return;
+            // toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {
@@ -52,6 +55,8 @@ export const handleTbuRequest = async (values, resetForm, setLoading, navigation
         formData.append("username", values.username);
         formData.append("amount", values.amountToTransfer);
         formData.append("description", values.description);
+        formData.append("otp", values.otp);
+
 
 
 
@@ -101,18 +106,27 @@ export const handleTbuRequest = async (values, resetForm, setLoading, navigation
         let toastMessage = 'error';
 
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+            return;
+            //toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {
             toastRef.current?.show(error.message, 'error', 400);
-        } else if (error instanceof BadRequestException) {
+        }     else if (error instanceof BadRequestException) {
             console.log("📌 Bad Request Error Data:", error.data);
-            toastMessage = Object.values(error.data || {}).filter(Boolean).join("\n") || error.message || "Bad Request";
+
+            const errorData = error.data;
+
+            toastMessage =
+                errorData?.error ||                          
+                Object.values(errorData || {}).filter(Boolean).join("\n") ||
+                error.message ||
+                "Bad Request";
+            //toastMessage = Object.values(error.data || {}).filter(Boolean).join("\n") || error.message || "Bad Request";
             toastRef.current?.show(toastMessage, 'error', 400);
-
         }
-
+        
+        
         else {
             toastRef.current?.show(error.message, 'error', 400);
         }
@@ -120,14 +134,90 @@ export const handleTbuRequest = async (values, resetForm, setLoading, navigation
 
 };
 
-export const fetchTransactionFeeDebounced = debounce((from_account, to_account, amount, setTransactionFee, setConvertedAmount, setFeeError) => {
+export const fetchTransactionFeeDebounced = debounce((from_account, to_account, amount, setTransactionFee, setConvertedAmount, setExchangeRate, setCurrencyOne, setCurrencyTwo, setFeeError) => {
     fetchTransactionFeeTBU(from_account, to_account, amount)
         .then((data) => {
             setTransactionFee(data.fee);
             setConvertedAmount(data.converted_amount);
+            setCurrencyOne(data.currency_one);
+            setCurrencyTwo(data.currency_two);
+            setExchangeRate(data.exchange_rate);
+
         })
         .catch((error) => {
-            console.error(error.data.error);
             setFeeError(error.data.error);
         });
 }, 500);
+
+
+export const handleOtpRequest = async (setLoading, toastRef, setOtpField) => {
+
+    console.log('handleOtpRequest called with:');
+    setLoading(true);
+
+    try {
+        const response = await RequestOtpAPI.reqOtp();
+        console.log('Response Data:', response.data);
+        console.log('Success here is:', response.data.success);
+        setLoading(false);
+
+        if (response.data.success === true) {
+            const parsedResponse = OtpSettingsResponse.fromJson(response.data);
+            console.log('Parsed Response?>>>>:', parsedResponse);
+            if (parsedResponse.data.otpRequiredUser === 'yes') {
+                setOtpField(true);
+            }
+
+        }
+    } catch (error) {
+        setLoading(false);
+
+        if (error instanceof UnauthorisedException) {
+            return;
+            // toastRef.current?.show(error.message, 'error', 400);
+        } else if (error instanceof NotFoundException) {
+            toastRef.current?.show(error.message, 'error', 400);
+        } else if (error instanceof ServerException) {
+            toastRef.current?.show(error.message, 'error', 400);
+        } else {
+            toastRef.current?.show(error.message, 'error', 400);
+        }
+    }
+};
+
+
+
+export const handleSendTBU = async (setLoading, toastRef) => {
+ 
+    console.log('handleSendTBU called with:');
+    setLoading(true);
+
+    try {
+        const response = await SendOtpTbuAPI.sendOtpTBU();
+        console.log('Response Data:', response.data);
+        console.log('Success here is:', response.data.success);
+        setLoading(false);
+
+        if (response.data.success === true) {
+            const parsedResponse = TbuSendOtp.fromJson(response.data);
+            console.log('Parsed Response?>>>>:', parsedResponse);
+
+            toastRef.current?.show(parsedResponse.message, 'success', 400);
+
+
+        }
+    } catch (error) {
+        setLoading(false);
+
+        if (error instanceof UnauthorisedException) {
+            return;
+            // toastRef.current?.show(error.message, 'error', 400);
+        } else if (error instanceof NotFoundException) {
+            toastRef.current?.show(error.message, 'error', 400);
+        } else if (error instanceof ServerException) {
+            toastRef.current?.show(error.message, 'error', 400);
+        } else {
+            toastRef.current?.show(error.message, 'error', 400);
+        }
+    }
+};

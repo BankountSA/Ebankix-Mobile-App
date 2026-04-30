@@ -1,8 +1,13 @@
 import React from 'react';
+import { Dimensions } from 'react-native';
 import Svg, { Path, Rect, G, Defs, LinearGradient, Stop, Filter, FeFlood, FeColorMatrix, FeOffset, FeGaussianBlur, FeComposite, FeBlend, Circle, ForeignObject, ClipPath } from 'react-native-svg';
 
+const screenWidth = Dimensions.get('window').width;
+const cardWidth = screenWidth * 0.95;
+const cardHeight = cardWidth * 0.55; // Maintain aspect ratio (222/400 ≈ 0.55)
+
 const CardDark = () => (
-    <Svg width="360" height="222" viewBox="0 0 400 222" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <Svg width={cardWidth} height={cardHeight} viewBox="0 0 400 222" fill="none" xmlns="http://www.w3.org/2000/svg">
         <Path d="M107.491 60.4625C107.728 59.8458 108.668 59.8458 108.905 60.4625C109.907 63.0711 111.834 67.6075 113.761 69.5091C115.693 71.4158 120.058 73.3225 122.545 74.3095C123.152 74.5505 123.152 75.4497 122.545 75.6907C120.058 76.6777 115.693 78.5844 113.761 80.4908C111.834 82.3926 109.907 86.9291 108.905 89.5375C108.668 90.1542 107.728 90.1542 107.491 89.5375C106.488 86.9291 104.561 82.3926 102.635 80.4908C100.708 78.5891 96.1116 76.6876 93.4687 75.6984C92.8438 75.4645 92.8438 74.536 93.4686 74.3021C96.1116 73.3126 100.708 71.4109 102.635 69.5091C104.561 67.6075 106.488 63.0711 107.491 60.4625Z" fill="#FFDD55" />
         <G data-figma-bg-blur-radius="12">
             <Path d="M0 20.0403C0 8.97887 8.97885 0.0180661 20.0402 0.0403224L237.599 0.478066C244.394 0.491739 250.718 3.95492 254.389 9.67338L268.597 31.8047C272.276 37.5351 278.617 41 285.427 41H368C379.046 41 388 49.9543 388 61V202C388 213.046 379.046 222 368 222H20C8.95431 222 0 213.046 0 202V20.0403Z" fill="white" fillOpacity="0.1" />

@@ -3,7 +3,7 @@ import { useTheme } from '../../context/ThemeProvider'; // Assuming this is wher
 import TextStyle from '../../styles/TextStyle/textStyle';
 import React, { useState, useEffect, useRef } from 'react';
 import Loader from '../../utils/loader';
-import { View, Text, StatusBar, SafeAreaView, Dimensions, TouchableOpacity, StyleSheet, ScrollView, BackHandler } from 'react-native';
+import { View, Text, StatusBar, Dimensions, TouchableOpacity, StyleSheet, ScrollView, BackHandler } from 'react-native';
 import LightBackIcon from '../../styles/commonSVG/light/lightBack';
 import DarkBackIcon from '../../styles/commonSVG/dark/darkBack';
 import { useNavigation } from '@react-navigation/native';
@@ -11,22 +11,19 @@ import LoginActivity from './loginActivity/loginActivity';
 import DeviceManagement from './deviceManagement/deviceManagement';
 import { widthPercentageToDP as wp, heightPercentageToDP as hp } from 'react-native-responsive-screen';
 import { ScaledSheet, scale, moderateScale, verticalScale } from 'react-native-size-matters';
-
+import ToastNotification from '../../utils/toast/toastNotification';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const Tab = createMaterialTopTabNavigator();
 
-
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
-
-
-
 
 export default function ActivityLog() {
   const { theme, isLightTheme } = useTheme(); // Access theme here
   const [isLoading, setIsLoading] = useState(false);
   const navigation = useNavigation();
-
+  const toastRef = useRef(null);
 
   useEffect(() => {
     const backAction = () => {
@@ -39,7 +36,6 @@ export default function ActivityLog() {
     return () => backHandler.remove();
   }, [navigation]);
 
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
       <StatusBar
@@ -47,7 +43,7 @@ export default function ActivityLog() {
         barStyle={isLightTheme ? 'dark-content' : 'light-content'}
       />
       <Loader visible={isLoading} />
-
+      <ToastNotification ref={toastRef} />
 
       <View style={styles.Container}>
         <View style={styles.header}>
@@ -103,10 +99,8 @@ export default function ActivityLog() {
       )}
     </SafeAreaView>
 
-
   );
 }
-
 
 const styles = StyleSheet.create({
 

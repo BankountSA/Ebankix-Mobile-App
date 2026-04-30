@@ -6,12 +6,16 @@ import {
   Modal,
   FlatList,
   Animated,
-  StyleSheet
+  StyleSheet,
+  Dimensions
 } from "react-native";
 import { useTheme } from "../context/ThemeProvider";
 import TextStyle from "../styles/TextStyle/textStyle";
 import DropdownDarkIcon from "../styles/commonSVG/dropdown/DropdownDarkIcon";
 import DropdownIcon from "../styles/commonSVG/dropdown/dropdownIcon";
+
+const screenHeight = Dimensions.get('window').height;
+const screenWidth = Dimensions.get('window').width;
 
 const Dropdown = ({ label, items, selectedValue, onSelect }) => {
   const { theme, isLightTheme } = useTheme();
@@ -46,10 +50,14 @@ const Dropdown = ({ label, items, selectedValue, onSelect }) => {
                 inputRange: [0, 1],
                 outputRange: [15, -5], // Moves label into the border
               }),
-              fontSize: labelPosition.interpolate({
-                inputRange: [0, 1],
-                outputRange: [16, 12], // Shrinks label when focused
-              }),
+              transform: [
+                {
+                  scale: labelPosition.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [1, 0.85], // Scale down instead of changing font size
+                  }),
+                },
+              ],
               color: isDropdownOpen ? "#ffdd55" : '#848484',
             },
           ]}
@@ -96,14 +104,16 @@ const Dropdown = ({ label, items, selectedValue, onSelect }) => {
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 5.5,
+
   },
   dropdownContainer: {
-    borderWidth: 1,
+    borderWidth: 0,
     borderColor: '#F5F5F5',
     borderRadius: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 12,
+    height: 45,
+    paddingHorizontal: 6,
+    paddingVertical: 10,
     position: "relative",
     flexDirection: "row",
     alignItems: "center",
@@ -132,6 +142,21 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.3)",
   },
+  // modalContent: {
+  //   backgroundColor: "white",
+  //   marginHorizontal: 20,
+  //   borderRadius: 10,
+  //   padding: 10,
+  //   position: "absolute",
+  //   top: "30%",
+  //   alignSelf: "center",
+  //   width: "80%",
+  //   shadowColor: "#000",
+  //   shadowOpacity: 0.3,
+  //   shadowOffset: { width: 0, height: 2 },
+  //   elevation: 5,
+  // },
+
   modalContent: {
     backgroundColor: "white",
     marginHorizontal: 20,
@@ -141,11 +166,13 @@ const styles = StyleSheet.create({
     top: "30%",
     alignSelf: "center",
     width: "80%",
+    maxHeight: screenHeight * 0.5, // 🔸 This enables scrolling
     shadowColor: "#000",
     shadowOpacity: 0.3,
     shadowOffset: { width: 0, height: 2 },
     elevation: 5,
   },
+  
   dropdownItem: {
     padding: 15,
     borderBottomWidth: 1,

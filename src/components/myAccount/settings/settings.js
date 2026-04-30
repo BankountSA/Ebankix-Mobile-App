@@ -1,4 +1,4 @@
-import { View, Text, StatusBar, SafeAreaView, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput } from 'react-native';
+import { View, Text, StatusBar, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput } from 'react-native';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useTheme } from '../../../context/ThemeProvider';
 import { useFocusEffect, useNavigation } from '@react-navigation/native'; // Import navigation
@@ -9,14 +9,12 @@ import ToggleInactiveIcon from '../../../styles/commonSVG/settings/toggleInactiv
 import { CancelButton, SaveChangesButton, SubmitButton } from '../../../styles/button';
 import { handleGetUserSettings, handleSaveSettings } from './settingsController';
 import ToastNotification from '../../../utils/toast/toastNotification';
-
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
 export default function Settings() {
-
 
     const [settings, setSettings] = useState({
         executed: false,
@@ -32,7 +30,6 @@ export default function Settings() {
     const [cancelled, setCancelled] = useState(false);
     const [received, setReceived] = useState(false);
 
-
     const [newsPublished, setNewsPublished] = useState(false);
     const [fundsAdded, setFundsAdded] = useState(false);
     const [internalMessage, setInternalMessage] = useState(false);
@@ -44,11 +41,9 @@ export default function Settings() {
     const [isLoading, setIsLoading] = useState(false);
     const toastRef = useRef(null);
 
-
-
     useFocusEffect(
         useCallback(() => {
-            handleGetUserSettings(setIsLoading, setSettings);
+            handleGetUserSettings(setIsLoading, setSettings, toastRef);
         }, [])
     );
 
@@ -73,7 +68,6 @@ export default function Settings() {
             <Loader visible={isLoading} />
 
             <ToastNotification ref={toastRef} />
-
 
             <View style={styles.spaceVerticalSmall}></View>
             <ScrollView>
@@ -130,7 +124,6 @@ export default function Settings() {
 
                     <View style={styles.spaceVerticalSmall} />
 
-
                 </View>
 
                 <View style={styles.spaceVerticalSmall} />
@@ -186,7 +179,6 @@ export default function Settings() {
                         </View>
                     </View>
 
-
                     <View style={styles.spaceVerticalSmall} />
 
                     <View style={styles.rowStyle}>
@@ -200,7 +192,6 @@ export default function Settings() {
                         </View>
                     </View>
 
-
                 </View>
                 <View style={styles.spaceVerticalSmall} />
 
@@ -212,7 +203,6 @@ export default function Settings() {
 
                     <View style={styles.space} />
                     <View style={styles.space} /> */}
-
 
                     <SaveChangesButton
                         onPress={handleSaveChanges}
@@ -229,7 +219,6 @@ export default function Settings() {
         </SafeAreaView>
     );
 }
-
 
 const styles = StyleSheet.create({
 
@@ -392,7 +381,6 @@ const styles = StyleSheet.create({
         flexDirection: 'column',
 
     },
-
 
     rowButton: {
         flexDirection: 'row',

@@ -1,4 +1,4 @@
-import { View, Text, Modal, StatusBar, SafeAreaView, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
+import { View, Text, Modal, StatusBar, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
 import React, { useState, useEffect, useRef } from 'react';
 import TextStyle from '../../styles/TextStyle/textStyle';
 import { useTheme } from '../../context/ThemeProvider';
@@ -15,18 +15,14 @@ import ToastNotification from '../../utils/toast/toastNotification';
 import SimpleDatePicker from '../../utils/simpleDatePicker';
 import moment from 'moment';
 import UploadIcon from '../../styles/commonSVG/kyc/upload';
-import DocumentPicker from "react-native-document-picker";
-import ImagePicker from "react-native-image-picker";
-import { request, PERMISSIONS, RESULTS } from "react-native-permissions";
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
 export default function Kyc({ route }) {
     const [fileUri, setFileUri] = useState(null);
     const { isPickingMedia } = route.params; // Extract isPickingMedia from params
-
 
     const docOption = [
         { label: 'Driving License', value: 'driving_license' },
@@ -34,7 +30,6 @@ export default function Kyc({ route }) {
         { label: 'Government ID', value: 'government_id' },
 
     ];
-
 
     const [countryData, setCountryData] = useState([]);
     const [isSheetVisible, setSheetVisible] = useState(false);
@@ -51,7 +46,6 @@ export default function Kyc({ route }) {
     const [isCountryDropdownVisible, setIsCountryDropdownVisible] = useState(false);
 
     const [kycData, setKycData] = useState(null);
-
 
     const handleDoBSelection = (date, setFieldValue) => {
         if (date) {
@@ -70,16 +64,11 @@ export default function Kyc({ route }) {
 
     };
 
-
-
-
     const handleCountryDropdownToggle = () => {
         setIsCountryDropdownVisible(!isCountryDropdownVisible);
     };
 
     const toastRef = useRef(null);
-
-
 
     const countryOption = countryData.map((item) => ({
         id: item.id,
@@ -87,13 +76,11 @@ export default function Kyc({ route }) {
         value: item.name
     }));
 
-
-
     const openImageModal = (imageUri) => {
         console.log("Opening Image Modal with URI:", imageUri);
 
         if (!imageUri) {
-            console.error("Error: No image URI provided.");
+            console.log("Error: No image URI provided.");
             return;
         }
         const formattedUri = imageUri.startsWith("http") ? { uri: imageUri } : { uri: `file://${imageUri}` };
@@ -101,7 +88,6 @@ export default function Kyc({ route }) {
         setSelectedImage(formattedUri);
         setImageModalVisible(true);
     };
-
 
     const handleDocTypeDropdownToggle = () => {
         setIsDocTypeDropdownVisible(!isDocTypeDropdownVisible);
@@ -130,11 +116,8 @@ export default function Kyc({ route }) {
         return () => backHandler.remove();
     }, [navigation]);
 
-
-
     useEffect(() => {
         if (!kycData || !kycData.country || countryData.length === 0) return;
-
 
         console.log("KYC Country ID:", kycData.country);
         console.log("Available Country IDs:", countryData.map(c => c.id));
@@ -152,11 +135,6 @@ export default function Kyc({ route }) {
             //   setFieldValue("countryType", matchedCountry.id); // ✅ Ensure Formik stores the ID
         }
     }, [kycData?.country, countryData]);
-
-
-
-
-
 
     const renderForm = () => {
         if (!kycData) {
@@ -177,8 +155,6 @@ export default function Kyc({ route }) {
                             frontDocument: null,
                             backDocument: null,
                             addressDocument: null,
-
-
 
                         }}
                         validationSchema={kycValidationSchema}
@@ -222,7 +198,6 @@ export default function Kyc({ route }) {
                                             <Text style={TextStyle(theme).error}>{errors.firstname}</Text>
                                         )}
 
-
                                         <Text style={TextStyle(theme).editProfileText}>Last Name</Text>
                                         <TextInput
                                             style={TextStyle(theme).input}
@@ -259,7 +234,6 @@ export default function Kyc({ route }) {
                                             <Text style={TextStyle(theme).error}>{errors.countryType}</Text>
                                         )}
 
-
                                         <Modal
                                             visible={isCountryDropdownVisible}
                                             transparent
@@ -288,7 +262,6 @@ export default function Kyc({ route }) {
                                                         )}
                                                     />
 
-
                                                 </View>
                                             </TouchableOpacity>
                                         </Modal>
@@ -305,8 +278,6 @@ export default function Kyc({ route }) {
                                         {touched.address && errors.address && (
                                             <Text style={TextStyle(theme).error}>{errors.address}</Text>
                                         )}
-
-
 
                                         <Text style={TextStyle(theme).editProfileText}>ID Document type</Text>
                                         <TouchableOpacity
@@ -391,7 +362,7 @@ export default function Kyc({ route }) {
                                                                     console.log("Opening Image Modal with URI:", values.frontDocument.uri);
                                                                     openImageModal(values.frontDocument.uri);
                                                                 } else {
-                                                                    console.error("❌ Error: Invalid file object", values.frontDocument);
+                                                                   console.log("❌ Error: Invalid file object", values.frontDocument);
                                                                 }
                                                             }}
                                                         >
@@ -433,7 +404,6 @@ export default function Kyc({ route }) {
 
                                         </View>
 
-
                                         <View style={styles.spaceVerticalSmall} />
                                         <Text style={TextStyle(theme).editProfileText}>ID Back Document</Text>
 
@@ -455,7 +425,7 @@ export default function Kyc({ route }) {
                                                                     console.log("Opening Image Modal with URI:", values.backDocument.uri);
                                                                     openImageModal(values.backDocument.uri);
                                                                 } else {
-                                                                    console.error("❌ Error: Invalid file object", values.backDocument);
+                                                                    console.log("❌ Error: Invalid file object", values.backDocument);
                                                                 }
                                                             }}
                                                         >
@@ -496,7 +466,6 @@ export default function Kyc({ route }) {
                                             />
 
                                         </View>
-
 
                                         <View style={styles.spaceVerticalSmall} />
 
@@ -520,7 +489,7 @@ export default function Kyc({ route }) {
                                                                     console.log("Opening Image Modal with URI:", values.addressDocument.uri);
                                                                     openImageModal(values.addressDocument.uri); // ✅ Pass only URI
                                                                 } else {
-                                                                    console.error("❌ Error: Invalid file object", values.addressDocument);
+                                                                    console.log("❌ Error: Invalid file object", values.addressDocument);
                                                                 }
                                                             }}
                                                         >
@@ -562,9 +531,7 @@ export default function Kyc({ route }) {
 
                                         </View>
 
-
                                         <View style={styles.spaceVertical} />
-
 
                                         <View style={styles.rowButton}>
                                             <SubmitButton
@@ -620,7 +587,6 @@ export default function Kyc({ route }) {
                             value={kycData?.lastName || ''}
                             editable={false}
 
-
                         />
 
                         <Text style={TextStyle(theme).editProfileText}>Date of Birth</Text>
@@ -654,7 +620,6 @@ export default function Kyc({ route }) {
                             editable={false}
 
                         />
-
 
                         <Text style={TextStyle(theme).editProfileText}>ID Document Number</Text>
                         <TextInput
@@ -693,8 +658,6 @@ export default function Kyc({ route }) {
 
                         </View>
 
-
-
                         <View style={styles.spaceVerticalSmall} />
 
                         <Text style={TextStyle(theme).editProfileText}>ID Back Document</Text>
@@ -715,7 +678,6 @@ export default function Kyc({ route }) {
                             </View>
 
                         </View>
-
 
                         <View style={styles.spaceVerticalSmall} />
 
@@ -773,7 +735,6 @@ export default function Kyc({ route }) {
                             value={kycData?.lastName || ''}
                             editable={false}
 
-
                         />
 
                         <Text style={TextStyle(theme).editProfileText}>Date of Birth</Text>
@@ -807,7 +768,6 @@ export default function Kyc({ route }) {
                             editable={false}
 
                         />
-
 
                         <Text style={TextStyle(theme).editProfileText}>ID Document Number</Text>
                         <TextInput
@@ -846,8 +806,6 @@ export default function Kyc({ route }) {
 
                         </View>
 
-
-
                         <View style={styles.spaceVerticalSmall} />
 
                         <Text style={TextStyle(theme).editProfileText}>ID Back Document</Text>
@@ -868,7 +826,6 @@ export default function Kyc({ route }) {
                             </View>
 
                         </View>
-
 
                         <View style={styles.spaceVerticalSmall} />
 
@@ -931,8 +888,6 @@ export default function Kyc({ route }) {
                                 backDocument: null,
                                 addressDocument: null,
 
-
-
                             }}
                             validationSchema={kycValidationSchema}
                             onSubmit={(values, { resetForm }) => {
@@ -975,7 +930,6 @@ export default function Kyc({ route }) {
                                                 <Text style={TextStyle(theme).error}>{errors.firstname}</Text>
                                             )}
 
-
                                             <Text style={TextStyle(theme).editProfileText}>Last Name</Text>
                                             <TextInput
                                                 style={TextStyle(theme).input}
@@ -1012,7 +966,6 @@ export default function Kyc({ route }) {
                                                 <Text style={TextStyle(theme).error}>{errors.countryType}</Text>
                                             )}
 
-
                                             <Modal
                                                 visible={isCountryDropdownVisible}
                                                 transparent
@@ -1041,7 +994,6 @@ export default function Kyc({ route }) {
                                                             )}
                                                         />
 
-
                                                     </View>
                                                 </TouchableOpacity>
                                             </Modal>
@@ -1058,8 +1010,6 @@ export default function Kyc({ route }) {
                                             {touched.address && errors.address && (
                                                 <Text style={TextStyle(theme).error}>{errors.address}</Text>
                                             )}
-
-
 
                                             <Text style={TextStyle(theme).editProfileText}>ID Document type</Text>
                                             <TouchableOpacity
@@ -1144,7 +1094,7 @@ export default function Kyc({ route }) {
                                                                         console.log("Opening Image Modal with URI:", values.frontDocument.uri);
                                                                         openImageModal(values.frontDocument.uri);
                                                                     } else {
-                                                                        console.error("❌ Error: Invalid file object", values.frontDocument);
+                                                                        console.log("❌ Error: Invalid file object", values.frontDocument);
                                                                     }
                                                                 }}
                                                             >
@@ -1186,7 +1136,6 @@ export default function Kyc({ route }) {
 
                                             </View>
 
-
                                             <View style={styles.spaceVerticalSmall} />
                                             <Text style={TextStyle(theme).editProfileText}>ID Back Document</Text>
 
@@ -1208,7 +1157,7 @@ export default function Kyc({ route }) {
                                                                         console.log("Opening Image Modal with URI:", values.backDocument.uri);
                                                                         openImageModal(values.backDocument.uri);
                                                                     } else {
-                                                                        console.error("❌ Error: Invalid file object", values.backDocument);
+                                                                        console.log("❌ Error: Invalid file object", values.backDocument);
                                                                     }
                                                                 }}
                                                             >
@@ -1249,7 +1198,6 @@ export default function Kyc({ route }) {
                                                 />
 
                                             </View>
-
 
                                             <View style={styles.spaceVerticalSmall} />
 
@@ -1272,7 +1220,7 @@ export default function Kyc({ route }) {
                                                                         console.log("Opening Image Modal with URI:", values.addressDocument.uri);
                                                                         openImageModal(values.addressDocument.uri); // ✅ Pass only URI
                                                                     } else {
-                                                                        console.error("❌ Error: Invalid file object", values.addressDocument);
+                                                                        console.log("❌ Error: Invalid file object", values.addressDocument);
                                                                     }
                                                                 }}
                                                             >
@@ -1314,9 +1262,7 @@ export default function Kyc({ route }) {
 
                                             </View>
 
-
                                             <View style={styles.spaceVertical} />
-
 
                                             <View style={styles.rowButton}>
                                                 <SubmitButton
@@ -1344,8 +1290,6 @@ export default function Kyc({ route }) {
 
         }
     };
-
-
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
@@ -1406,7 +1350,6 @@ export default function Kyc({ route }) {
         </SafeAreaView>
     );
 }
-
 
 const styles = StyleSheet.create({
     uploadText: { color: "blue", fontSize: 16, textAlign: "center", marginTop: 20 },
@@ -1806,6 +1749,5 @@ const styles = StyleSheet.create({
         color: "#000",
         fontWeight: "bold",
     },
-
 
 });

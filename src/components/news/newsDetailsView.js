@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { View, Text, SafeAreaView, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, Dimensions } from 'react-native';
 import { useTheme } from '../../context/ThemeProvider';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { CancelButton, SubmitButton } from '../../styles/button';
@@ -7,6 +7,7 @@ import { Label } from '@react-navigation/elements';
 import { useNavigation } from '@react-navigation/native'; // Import navigation
 import { ScrollView } from 'react-native-gesture-handler';
 import TextStyle from '../../styles/TextStyle/textStyle';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const { width } = Dimensions.get('window');
 const screenHeight = Dimensions.get('window').height;
@@ -66,7 +67,6 @@ const NewsDetail = ({ route }) => {
                     </View>
                     <View style={styles.spaceVertical} />
                     <View style={styles.spaceVertical} />
-
 
                 </ScrollView>
             </View>

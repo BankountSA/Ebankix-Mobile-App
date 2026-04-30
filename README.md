@@ -1,79 +1,307 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# EBankix Mobile App
 
-# Getting Started
+EBankix is a React Native mobile application built with Expo. This guide explains how to install dependencies, run the app locally, test it, and create builds.
 
->**Note**: Make sure you have completed the [React Native - Environment Setup](https://reactnative.dev/docs/environment-setup) instructions till "Creating a new application" step, before proceeding.
+## Tech Stack
 
-## Step 1: Start the Metro Server
+- React Native `0.81.5`
+- Expo SDK `54`
+- React `19.1.0`
+- React Navigation
+- Redux Toolkit and Zustand
+- Axios
+- Jest with `jest-expo`
+- EAS Build
 
-First, you will need to start **Metro**, the JavaScript _bundler_ that ships _with_ React Native.
+## Requirements
 
-To start Metro, run the following command from the _root_ of your React Native project:
+Install these before starting:
+
+- Node.js `18` or newer
+- npm
+- Git
+- Expo CLI through `npx expo`
+- Android Studio for Android emulator/device builds
+- Xcode for iOS builds, macOS only
+- EAS CLI if you need cloud builds:
 
 ```bash
-# using npm
+npm install -g eas-cli
+```
+
+## Project Location
+
+Run all commands from the project folder:
+
+```bash
+cd "EBankix"
+```
+
+If your terminal is opened in the parent folder, use:
+
+```bash
+cd "/home/pixel-mobile/Downloads/EBankix_ios/EBankix 2/EBankix"
+```
+
+## Install Dependencies
+
+Start with npm install:
+
+```bash
+npm i
+```
+
+If dependency versions become inconsistent, clear generated installs and reinstall:
+
+```bash
+rm -rf node_modules package-lock.json
+npm i
+```
+
+## Start Metro
+
+Start the Expo development server:
+
+```bash
 npm start
-
-# OR using Yarn
-yarn start
 ```
 
-## Step 2: Start your Application
-
-Let Metro Bundler run in its _own_ terminal. Open a _new_ terminal from the _root_ of your React Native project. Run the following command to start your _Android_ or _iOS_ app:
-
-### For Android
+This runs:
 
 ```bash
-# using npm
+expo start
+```
+
+Keep this terminal open while developing.
+
+## Run On Android
+
+Start an Android emulator from Android Studio, or connect a physical Android device with USB debugging enabled.
+
+Then run:
+
+```bash
 npm run android
-
-# OR using Yarn
-yarn android
 ```
 
-### For iOS
+This runs:
 
 ```bash
-# using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
+expo run:android
 ```
 
-If everything is set up _correctly_, you should see your new app running in your _Android Emulator_ or _iOS Simulator_ shortly provided you have set up your emulator/simulator correctly.
+The command creates or updates the native Android project and installs the development build on the emulator/device.
 
-This is one way to run your app — you can also run it directly from within Android Studio and Xcode respectively.
+## Run On iOS
 
-## Step 3: Modifying your App
+iOS builds require macOS with Xcode installed.
 
-Now that you have successfully run the app, let's modify it.
+Run:
 
-1. Open `App.tsx` in your text editor of choice and edit some lines.
-2. For **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Developer Menu** (<kbd>Ctrl</kbd> + <kbd>M</kbd> (on Window and Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (on macOS)) to see your changes!
+```bash
+npm run ios
+```
 
-   For **iOS**: Hit <kbd>Cmd ⌘</kbd> + <kbd>R</kbd> in your iOS Simulator to reload the app and see your changes!
+This runs:
 
-## Congratulations! :tada:
+```bash
+expo run:ios
+```
 
-You've successfully run and modified your React Native App. :partying_face:
+The command creates or updates the native iOS project and opens the app in the iOS Simulator.
 
-### Now what?
+## Run On Web
 
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [Introduction to React Native](https://reactnative.dev/docs/getting-started).
+For a browser preview, run:
 
-# Troubleshooting
+```bash
+npm run web
+```
 
-If you can't get this to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
+This runs:
 
-# Learn More
+```bash
+expo start --web
+```
 
-To learn more about React Native, take a look at the following resources:
+Some native mobile features may not work in the web version.
 
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+## Development Build Notes
+
+This project uses `expo-dev-client` and native modules, so Expo Go may not support every feature. For the most accurate local testing, use:
+
+```bash
+npm run android
+```
+
+or:
+
+```bash
+npm run ios
+```
+
+After the development build is installed, use `npm start` to start Metro and open the app through the installed development client.
+
+## API Configuration
+
+The API base URL is currently defined in:
+
+```text
+src/api_service/service.js
+```
+
+Current value:
+
+```text
+https://api.ebankix.com/api/
+```
+
+To point the app to another backend, update `BASE_URL` in that file and restart Metro. If Metro keeps old values, restart with cache clear:
+
+```bash
+npx expo start -c
+```
+
+## Useful Scripts
+
+```bash
+npm start
+```
+
+Starts Expo Metro.
+
+```bash
+npm run android
+```
+
+Builds and runs the Android app.
+
+```bash
+npm run ios
+```
+
+Builds and runs the iOS app.
+
+```bash
+npm run web
+```
+
+Starts the web version.
+
+```bash
+npm run lint
+```
+
+Runs ESLint.
+
+```bash
+npm test
+```
+
+Runs Jest tests.
+
+## EAS Builds
+
+The app has EAS profiles in `eas.json`.
+
+Login first:
+
+```bash
+eas login
+```
+
+Create an Android preview APK:
+
+```bash
+eas build --platform android --profile preview
+```
+
+Create an Android production build:
+
+```bash
+eas build --platform android --profile production
+```
+
+Create an iOS production build:
+
+```bash
+eas build --platform ios --profile production
+```
+
+The iOS production submit configuration uses App Store Connect app ID:
+
+```text
+6748717924
+```
+
+## App Identifiers
+
+- Expo name: `EBankix`
+- Expo slug: `ebankix`
+- URL scheme: `ebankix`
+- Android package: `com.ebankix`
+- iOS bundle identifier: `com.app.ebankixapp`
+
+## Common Troubleshooting
+
+If Metro cache causes stale code:
+
+```bash
+npx expo start -c
+```
+
+If dependencies fail after switching branches or SDK versions:
+
+```bash
+rm -rf node_modules package-lock.json
+npm i
+```
+
+If Android build fails, check:
+
+- Android emulator is running
+- Android SDK is installed
+- `adb devices` shows the emulator/device
+- Java and Android Studio environment variables are configured
+
+If iOS build fails, check:
+
+- You are on macOS
+- Xcode is installed
+- Xcode command line tools are selected
+- CocoaPods is available if native pods need installation
+
+## Basic Development Flow
+
+1. Install dependencies:
+
+```bash
+npm i
+```
+
+2. Start Metro:
+
+```bash
+npm start
+```
+
+3. In another terminal, run the target platform:
+
+```bash
+npm run android
+```
+
+or:
+
+```bash
+npm run ios
+```
+
+4. Make code changes in `src/`.
+
+5. Run checks before sharing changes:
+
+```bash
+npm run lint
+npm test
+```

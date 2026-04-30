@@ -1,7 +1,7 @@
 import { ActivityListAPI } from '../../api_service/service';
 import { ActivityList } from '../../model/activityLog/activityLogModel';
 
-export const activityLog = async (setData, setLoading) => {
+export const activityLog = async (setData, setLoading, toastRef) => {
     setLoading(true);
 
     try {
@@ -24,7 +24,8 @@ export const activityLog = async (setData, setLoading) => {
         setLoading(false);
 
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+            return;
+           // toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {

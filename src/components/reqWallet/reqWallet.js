@@ -1,4 +1,4 @@
-import { View, Text, Modal, StatusBar, SafeAreaView, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
+import { View, Text, Modal, StatusBar, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import TextStyle from '../../styles/TextStyle/textStyle';
 import { useTheme } from '../../context/ThemeProvider';
@@ -10,10 +10,10 @@ import Loader from '../../utils/loader';
 import ToastNotification from '../../utils/toast/toastNotification';
 import moment from 'moment';
 import DropdownIcon from '../../styles/commonSVG/dropdown/dropdownIcon';
-import { handleGetIwtAccountDetail, handleGetIwtBankDetail } from '../transfer/IWT/iwtController';
 import { Formik } from 'formik';
 import { IWTValidationSchemaStepOne, ReqWallet } from '../../utils/validate';
 import { handleCoinList, handleReqWallet } from './reqWalletController';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
@@ -32,8 +32,6 @@ export default function RequestNewWallet() {
             handleCoinList(setIsLoading, setData, toastRef);
         }, [])
     );
-
-
 
     const coinOption = data.length
         ? data.map((item) => ({
@@ -157,7 +155,6 @@ export default function RequestNewWallet() {
                         </ScrollView>
                     )}
                 </Formik>
-
 
             </View>
             {!isLoading && (
@@ -577,6 +574,5 @@ const styles = StyleSheet.create({
         color: "#000",
         fontWeight: "bold",
     },
-
 
 });

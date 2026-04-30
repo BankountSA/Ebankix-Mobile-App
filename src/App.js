@@ -1,64 +1,88 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, View, StyleSheet, useColorScheme } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { AppState, View, StyleSheet, useColorScheme, Dimensions, Linking } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { NavigationContainer, useNavigation } from '@react-navigation/native';
 import { ThemeProvider, useTheme } from './context/ThemeProvider';
 import Navigation from './components/navigation';
 import { MenuProvider } from 'react-native-popup-menu';
 import NetInfo from '@react-native-community/netinfo';
 import debounce from 'lodash.debounce';
 import ToastNotification from './utils/toast/toastNotification';
-import { handleLogoutCall } from './components/logout/logoutController';
 import { createNavigationContainerRef } from '@react-navigation/native';
-import FastImage from 'react-native-fast-image';
+import { Image } from 'expo-image';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { Linking, Alert } from 'react-native';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { KYC_Status_CheckAPI } from './api_service/service';
 import { getUserData, setUserData } from './utils/storage';
+import { useSessionStore } from './utils/sessionStore';
+import {
+  configureNotificationHandler,
+  registerForPushNotificationsAsync,
+  addNotificationListeners,
+} from './utils/notifications';
+import * as SplashScreen from 'expo-splash-screen';
+import * as Font from 'expo-font';
 
+SplashScreen.preventAutoHideAsync();
+
+
+configureNotificationHandler();
 
 export const navigationRef = createNavigationContainerRef();
+const { width, height } = Dimensions.get('window');
 
-const SplashScreen = ({ setSplashVisible }) => {
-  const { theme } = useTheme(); // Get theme from context
+const AppSplash = ({ setSplashVisible }) => {
+  const { theme } = useTheme();
 
-  const systemTheme = useColorScheme(); // Detect system theme (light or dark)
+  const systemTheme = useColorScheme();
   const splashImage = systemTheme === 'dark'
-    ? require('../assets/splash/splashDark.gif')
-    : require('../assets/splash/splashLight.gif'); // Use different GIFs based on theme
+    ? require('../assets/splashScreenJSON/final.gif')
+    : require('../assets/splashScreenJSON/eBankixfinalLight.gif');
 
   useEffect(() => {
+    const splashDuration = 5900;
     const timer = setTimeout(() => {
       setSplashVisible(false);
-    }, 6000);
+    }, splashDuration);
 
     return () => clearTimeout(timer);
   }, []);
 
   return (
     <View style={[styles.splashContainer, { backgroundColor: theme.background }]}>
-      <FastImage
-        source={splashImage}
-        style={styles.splashImage}
-        resizeMode={FastImage.resizeMode.contain}
-      />
+      <Image source={splashImage} style={styles.splashImage} contentFit="contain" />
     </View>
   );
 };
 
-const AppContent = ({ navigation }) => {
+const SessionHandler = () => {
+  const navigation = useNavigation();
+  const sessionExpired = useSessionStore((state) => state.sessionExpired);
 
+  useEffect(() => {
+    if (sessionExpired) {
+      console.log('Redirecting to Login due to session expiry');
 
+      useSessionStore.getState().resetSession();
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'Login', params: { sessionExpired: true } }],
+      });
+    }
+  }, [sessionExpired, navigation]);
+
+  return null;
+};
+
+const AppContent = () => {
   const { theme } = useTheme();
   const [appState, setAppState] = useState(AppState.currentState);
   const [isSplashVisible, setSplashVisible] = useState(true);
   const toastRef = useRef(null);
   const isPickingMedia = useRef(false);
-  const logoutTimer = useRef(null);
-
 
   const handleAppStateChange = async (nextAppState) => {
     console.log(`App state changed: ${appState} → ${nextAppState}`);
-
 
     if (appState.match(/active/) && nextAppState === 'background') {
       console.log('App moved to background');
@@ -71,48 +95,60 @@ const AppContent = ({ navigation }) => {
         return;
       }
 
-      console.log('Waiting 1 minute before logging out...');
-      if (logoutTimer.current) {
-        clearTimeout(logoutTimer.current);
-      }
-
-      logoutTimer.current = setTimeout(() => {
-        console.log('User was inactive for 5 minutes. Logging out...');
-        handleLogoutCall(navigation);
-      }, 750000);
-
       try {
         console.log('Checking KYC status after returning to app...');
 
         const existingUserData = await getUserData();
-  
-        if (!existingUserData?.token) {
-          return; 
-        }
+
+        if (!existingUserData?.token) return;
 
         const response = await KYC_Status_CheckAPI.statusCheckKYC();
         const kycData = response?.data?.data;
-      
-        await setUserData({
+
+        const updatedUserData = {
           ...existingUserData,
           kycStatus: kycData?.status === 1 ? '1' : '0',
-        });
-      
+        };
+
+        await setUserData(updatedUserData);
+        console.log('KYC status updated:', updatedUserData.kycStatus);
       } catch (error) {
-       return null;
+        console.log('Error refreshing KYC status:', error);
       }
-
     }
-
-
-
 
     setAppState(nextAppState);
   };
 
+  useEffect(() => {
+    let isMounted = true;
 
+    registerForPushNotificationsAsync().then((token) => {
+      if (isMounted && token) {
+        console.log('Expo push token registered:', token);
+      }
+    });
 
+    const removeListeners = addNotificationListeners({
+      onReceive: (notification) => {
+        const { title, body } = notification.request.content;
+        if (title || body) {
+          toastRef.current?.show(body || title, 'info', 400);
+        }
+      },
+      onResponse: (response) => {
+        const deeplink = response.notification.request.content.data?.deeplink;
+        if (deeplink) {
+          Linking.openURL(deeplink).catch((err) => console.log('Failed to open deeplink:', err));
+        }
+      },
+    });
 
+    return () => {
+      isMounted = false;
+      removeListeners();
+    };
+  }, []);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', handleAppStateChange);
@@ -140,26 +176,61 @@ const AppContent = ({ navigation }) => {
     <MenuProvider>
       <NavigationContainer ref={navigationRef}>
         {isSplashVisible ? (
-          <SplashScreen setSplashVisible={setSplashVisible} />
+          <AppSplash setSplashVisible={setSplashVisible} />
         ) : (
           <View style={{ flex: 1, backgroundColor: theme.background }}>
             <Navigation isPickingMedia={isPickingMedia} />
           </View>
         )}
+        <SessionHandler />
       </NavigationContainer>
       <ToastNotification ref={toastRef} />
     </MenuProvider>
   );
 };
 
-const App = () => (
-  <GestureHandlerRootView style={{ flex: 1 }}>
-    <ThemeProvider>
-      <AppContent />
-    </ThemeProvider>
-  </GestureHandlerRootView>
+const App = () => {
 
-);
+  const [appIsReady, setAppIsReady] = useState(false);
+
+  useEffect(() => {
+    async function prepare() {
+      try {
+        // 🟢 Load DM Sans fonts
+        await Font.loadAsync({
+          'DMSans-Bold': require('../assets/fonts/DMSans-Bold.ttf'),
+          'DMSans-ExtraBold': require('../assets/fonts/DMSans-ExtraBold.ttf'),
+          'DMSans-Light': require('../assets/fonts/DMSans-Light.ttf'),
+          'DMSans-Medium': require('../assets/fonts/DMSans-Medium.ttf'),
+          'DMSans-Regular': require('../assets/fonts/DMSans-Regular.ttf'),
+          'DMSans-SemiBold': require('../assets/fonts/DMSans-SemiBold.ttf'),
+        });
+      } catch (e) {
+        console.warn('Font loading error:', e);
+      } finally {
+        setAppIsReady(true);
+        await SplashScreen.hideAsync(); // 🟢 Hide splash after font load
+      }
+    }
+
+    prepare();
+  }, []);
+
+  if (!appIsReady) {
+    return null; // 🟢 Keep splash visible until fonts are ready
+  }
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <KeyboardProvider>
+            <AppContent />
+          </KeyboardProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+};
 
 const styles = StyleSheet.create({
   splashContainer: {
@@ -168,8 +239,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   splashImage: {
-    width: 250,
-    height: 250,
+    width,
+    height,
   },
 });
 

@@ -1,5 +1,5 @@
 export class Transaction {
-    constructor(id, txnId, currencyOne, currencyTwo, fromAccNo, toAccNo, description, subject, amount, debitCredit, convertedAmt, transferFee, exchangeRate, status, createdAt, decimalPlaces) {
+    constructor(id, txnId, currencyOne, currencyTwo, fromAccNo, toAccNo, description, supportDocument, subject, amount, debitCredit, convertedAmt, transferFee, exchangeRate, status, createdAt, decimalPlaces) {
         this.id = id;
         this.txnId = txnId;
         this.currencyOne = currencyOne;
@@ -7,6 +7,8 @@ export class Transaction {
         this.fromAccNo = fromAccNo;
         this.toAccNo = toAccNo;
         this.description = description;
+        this.supportDocument = supportDocument;
+
         this.subject = subject;
         this.amount = amount;
         this.debitCredit = debitCredit;
@@ -27,6 +29,7 @@ export class Transaction {
             json.form_acc_no,
             json.to_acc_no,
             json.description,
+            json.support_document,
             json.subject,
             json.amount,
             json.debit_credit,

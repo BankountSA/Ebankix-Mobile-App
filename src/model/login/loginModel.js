@@ -1,5 +1,5 @@
 export class User {
-  constructor(id, name, email, firstName, lastName, profileImage, phoneNo, country, tfa, kycVerified) {
+  constructor(id, name, email, firstName, lastName, profileImage, phoneNo, country, tfa, kycVerified, faceEnabled, fingerprintEnabled ) {
     this.id = id;
     this.name = name;
     this.email = email;
@@ -9,8 +9,10 @@ export class User {
     this.phoneNo = phoneNo;
     this.country = country;
     this.tfa = tfa;
-    this.tfa = tfa;
     this.kycVerified = kycVerified;
+    this.faceEnabled = faceEnabled;
+    this.fingerprintEnabled = fingerprintEnabled;
+
   }
 
   static fromJson(json) {
@@ -24,7 +26,9 @@ export class User {
       json.phone_no,
       json.country,
       json.tfa, 
-      json.kyc_verified
+      json.kyc_verified,
+      json.face_enabled,
+      json.fingerprint_enabled,
     );
   }
 }

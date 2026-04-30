@@ -9,12 +9,26 @@ const TestMenu = () => {
 
     const { theme, isLightTheme } = useTheme();
 
+    const menuOptionsStyles = {
+        optionsContainer: {
+            padding: 10,
+            borderRadius: 8,
+            backgroundColor: theme.contentBox || '#fff',
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.25,
+            shadowRadius: 3.84,
+            elevation: 5,
+            maxWidth: 300,
+        },
+    };
+
     return (
             <Menu>
                 <MenuTrigger>
                     <InfoIcon />
                 </MenuTrigger>
-                <MenuOptions>
+                <MenuOptions customStyles={menuOptionsStyles}>
                     <MenuOption>
                         <Text style={TextStyle(theme).menuOptionText}>
                             Password must contain at least:
@@ -30,7 +44,5 @@ const TestMenu = () => {
             </Menu>
     );
 };
-
-
 
 export default TestMenu;

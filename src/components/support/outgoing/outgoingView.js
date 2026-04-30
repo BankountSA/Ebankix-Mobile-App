@@ -1,4 +1,4 @@
-import { View, Text, StatusBar, Animated, Easing, SafeAreaView, Modal, Image, TouchableOpacity, StyleSheet, ImageBackground, Dimensions, ScrollView, TextInput, BackHandler } from 'react-native';
+import { View, Text, StatusBar, Animated, Easing, Modal, Image, TouchableOpacity, StyleSheet, ImageBackground, Dimensions, ScrollView, TextInput, BackHandler, KeyboardAvoidingView, Platform } from 'react-native';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useTheme } from '../../../context/ThemeProvider';
 import { useNavigation, useFocusEffect } from '@react-navigation/native'; // Import navigation
@@ -11,7 +11,8 @@ import { handleTicketList } from '../supportController';
 import { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { FlatList } from 'react-native-gesture-handler';
 import CreateTicketIcon from '../../../styles/commonSVG/support/createIcon';
-import { handleCreateTicket } from '../incoming/incomingController';
+import { handleCreateTicket } from './outgoingController';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Formik } from 'formik';
 import { createTicketValidationSchema } from '../../../utils/validate';
@@ -25,12 +26,9 @@ import * as Animatable from 'react-native-animatable'
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
-
 const ListItem = ({ item, index, isVisible }) => {
 
     const { theme, isLightTheme } = useTheme();
-
 
     const navigation = useNavigation(); // Initialize navigation
 
@@ -38,8 +36,6 @@ const ListItem = ({ item, index, isVisible }) => {
         opacity: withTiming(isVisible ? 1 : 0),
         transform: [{ scale: withTiming(isVisible ? 1 : 0.6) }],
     }));
-
-
 
     return (
         <Animatable.View
@@ -80,7 +76,6 @@ const ListItem = ({ item, index, isVisible }) => {
                     <Text style={[TextStyle(theme).endboldText]}>{item.subject}</Text>
                 </View>
 
-
                 <View style={styles.endRow}>
                     <View style={styles.endColumn}>
                         <Text style={TextStyle(theme).startText}>Action</Text>
@@ -93,11 +88,9 @@ const ListItem = ({ item, index, isVisible }) => {
             </View>
             <View style={styles.spaceVerticalSmall} />
 
-
         </Animatable.View>
     );
 };
-
 
 export default function Outgoing() {
 
@@ -116,7 +109,7 @@ export default function Outgoing() {
 
     const flatListRef = useRef(null);
     const debounceTimer = useRef(null);
-
+    const [ticketIds, setTicketIds] = useState([]);
 
     const [searchText, setSearchText] = useState("");
     const [filteredData, setFilteredData] = useState([]);
@@ -128,7 +121,7 @@ export default function Outgoing() {
             setToDate(null);
             setSelectedFilter({ label: "All", value: "all" });
             setSearchText('');
-            handleTicketList("outgoing", setData, setFilteredData, setIsLoading, toastRef);
+            handleTicketList("outgoing", setData, setFilteredData, setIsLoading, toastRef, setTicketIds);
         }, [])
     );
 
@@ -152,11 +145,9 @@ export default function Outgoing() {
     useEffect(() => {
         if (fromDate && toDate) {
             console.log("Both dates updated, calling API...", fromDate, toDate);
-            handleTicketListWithFilter("incoming", fromDate, toDate, setData, setFilteredData, setIsLoading);
+            handleTicketListWithFilter("incoming", fromDate, toDate, setData, setFilteredData, setIsLoading, toastRef);
         }
     }, [fromDate, toDate]);
-
-
 
     const handleSearch = (text) => {
         console.log("Search Input:", text);
@@ -171,7 +162,6 @@ export default function Outgoing() {
             filterData(text, selectedFilter);
         }, 300);
     };
-
 
     useEffect(() => {
         filterData(searchText, selectedFilter);
@@ -209,23 +199,22 @@ export default function Outgoing() {
         setFilteredData(filtered);
     };
 
-
     const handleFilterSelect = (filter) => {
         setSelectedFilter(filter);
 
         if (filter === "Today") {
             const today = moment().format("YYYY-MM-DD");
-            handleTicketListWithFilter("outgoing", today, today, setData, setFilteredData, setIsLoading);
+            handleTicketListWithFilter("outgoing", today, today, setData, setFilteredData, setIsLoading, toastRef);
 
         } else if (filter === "Past 3 Days") {
             const fromDateDays = moment().subtract(3, "days").format("YYYY-MM-DD");
             const toDateDays = moment().format("YYYY-MM-DD");
-            handleTicketListWithFilter("outgoing", fromDateDays, toDateDays, setData, setFilteredData, setIsLoading);
+            handleTicketListWithFilter("outgoing", fromDateDays, toDateDays, setData, setFilteredData, setIsLoading, toastRef);
 
         } else if (filter === "This Week") {
             const startOfWeek = moment().startOf("week").format("YYYY-MM-DD");
             const endOfWeek = moment().endOf("week").format("YYYY-MM-DD");
-            handleTicketListWithFilter("outgoing", startOfWeek, endOfWeek, setData, setFilteredData, setIsLoading);
+            handleTicketListWithFilter("outgoing", startOfWeek, endOfWeek, setData, setFilteredData, setIsLoading, toastRef);
 
         } else if (filter === "Unread") {
             // const startOfWeek = moment().startOf("week").format("YYYY-MM-DD");
@@ -236,8 +225,6 @@ export default function Outgoing() {
         }
 
     };
-
-
 
     useEffect(() => {
         if (createTicket) {
@@ -257,19 +244,18 @@ export default function Outgoing() {
         }
     }, [createTicket]);
 
-
-
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
             <StatusBar
                 backgroundColor={theme.background}
                 barStyle={isLightTheme ? 'dark-content' : 'light-content'}
             />
+            <Loader visible={isLoading} />
+            <ToastNotification ref={toastRef} />
 
             <View style={styles.container}>
-                <Loader visible={isLoading} />
 
-                <View style={styles.spaceVerticalHalf}></View>
+                {/* <View style={styles.spaceVerticalHalf}></View> */}
                 <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
                     <TouchableOpacity onPress={() => {
                         setCreateTicket(true);
@@ -308,25 +294,23 @@ export default function Outgoing() {
                     </View>
                     <View style={styles.spaceVerticalHalf}></View>
 
-
                     <View style={{ flexDirection: 'row' }}>
 
                         <View style={{ flex: 1, justifyContent: "center", }}>
                             <CustomDatePicker
-                                label="From"
+                                label="Date From"
                                 selectedDate={fromDate}
                                 onSelectDate={(date) => handleDateSelection(date, "from")} />
                         </View>
                         <View style={styles.spaceBwText} />
                         <View style={{ flex: 1, justifyContent: "center", }}>
                             <CustomDatePicker
-                                label="To"
+                                label="Date To"
                                 selectedDate={toDate}
                                 onSelectDate={(date) => handleDateSelection(date, "to")} />
                         </View>
                     </View>
                 </View>
-
 
                 <View style={styles.filterMainContainer}>
                     {filters.map((filter, index) => (
@@ -391,71 +375,76 @@ export default function Outgoing() {
             </View>
 
             <Modal visible={createTicket} transparent={true} animationType="fade">
-                <View style={styles.overlay}>
-                    <Animated.View
-                        style={[
-                            styles.bottomSheet,
-                            { transform: [{ translateY: slideAnim }], backgroundColor: theme.background },
-                        ]}
-                    >
-                        <Text style={TextStyle(theme).LogoutText}>Create Ticket</Text>
+                <KeyboardAvoidingView 
+                    behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                    style={{ flex: 1 }}
+                >
+                    <View style={styles.overlay}>
+                        <Animated.View
+                            style={[
+                                styles.bottomSheet,
+                                { transform: [{ translateY: slideAnim }], backgroundColor: theme.background },
+                            ]}
+                        >
+                            <Text style={TextStyle(theme).LogoutText}>Create Ticket</Text>
 
-                        <View style={styles.form}>
-                            <Formik
-                                initialValues={{ subject: '', message: '' }}
-                                validationSchema={createTicketValidationSchema}
-                                onSubmit={(values, { resetForm }) => {
-                                    console.log('Formik onSubmit called with:', values);
-                                    handleCreateTicket(values, resetForm, setIsLoading, navigation, toastRef, setCreateTicket, setData);
-                                }
-                                }
-                            >
-                                {({ handleChange, handleBlur, handleSubmit, values, errors, touched }) => (
-                                    <View style={styles.form}>
-                                        <Text style={TextStyle(theme).startText}>Subject</Text>
-                                        <View style={styles.spaceVerticalSmall} />
-                                        <TextInput
-                                            style={TextStyle(theme).input}
-                                            onChangeText={handleChange('subject')}
-                                            onBlur={handleBlur('subject')}
-                                            value={values.subject}
-                                            selectionColor="#ffdd55"
-                                        />
-                                        {touched.subject && errors.subject && (
-                                            <Text style={TextStyle(theme).error}>{errors.subject}</Text>
-                                        )}
-                                        <Text style={TextStyle(theme).startText}>Message</Text>
-
-                                        <TextInput
-                                            style={TextStyle(theme).input}
-                                            onChangeText={handleChange('message')}
-                                            onBlur={handleBlur('message')}
-                                            value={values.message}
-                                            selectionColor="#ffdd55"
-                                        />
-                                        {touched.message && errors.message && (
-                                            <Text style={TextStyle(theme).error}>{errors.message}</Text>
-                                        )}
-
-                                        <View style={styles.rowButton}>
-                                            <CancelButton
-                                                onPress={() => setCreateTicket(false)}
-                                                title="Close"
+                            <View style={styles.form}>
+                                <Formik
+                                    initialValues={{ subject: '', message: '' }}
+                                    validationSchema={createTicketValidationSchema}
+                                    onSubmit={(values, { resetForm }) => {
+                                        console.log('Formik onSubmit called with:', values);
+                                        handleCreateTicket(values, resetForm, setIsLoading, navigation, toastRef, setCreateTicket, setData, setTicketIds);
+                                    }
+                                    }
+                                >
+                                    {({ handleChange, handleBlur, handleSubmit, values, errors, touched }) => (
+                                        <View style={styles.form}>
+                                            <Text style={TextStyle(theme).startText}>Subject</Text>
+                                            <View style={styles.spaceVerticalSmall} />
+                                            <TextInput
+                                                style={TextStyle(theme).input}
+                                                onChangeText={handleChange('subject')}
+                                                onBlur={handleBlur('subject')}
+                                                value={values.subject}
+                                                selectionColor="#ffdd55"
                                             />
+                                            {touched.subject && errors.subject && (
+                                                <Text style={TextStyle(theme).error}>{errors.subject}</Text>
+                                            )}
+                                            <Text style={TextStyle(theme).startText}>Message</Text>
 
-                                            <SubmitButton
-                                                onPress={() => {
-                                                    handleSubmit();
-                                                }}
-                                                title="Submit"
+                                            <TextInput
+                                                style={TextStyle(theme).input}
+                                                onChangeText={handleChange('message')}
+                                                onBlur={handleBlur('message')}
+                                                value={values.message}
+                                                selectionColor="#ffdd55"
                                             />
+                                            {touched.message && errors.message && (
+                                                <Text style={TextStyle(theme).error}>{errors.message}</Text>
+                                            )}
+
+                                            <View style={styles.rowButton}>
+                                                <CancelButton
+                                                    onPress={() => setCreateTicket(false)}
+                                                    title="Close"
+                                                />
+
+                                                <SubmitButton
+                                                    onPress={() => {
+                                                        handleSubmit();
+                                                    }}
+                                                    title="Submit"
+                                                />
+                                            </View>
                                         </View>
-                                    </View>
-                                )}
-                            </Formik>
-                        </View>
-                    </Animated.View>
-                </View>
+                                    )}
+                                </Formik>
+                            </View>
+                        </Animated.View>
+                    </View>
+                </KeyboardAvoidingView>
             </Modal>
 
             {
@@ -466,7 +455,6 @@ export default function Outgoing() {
         </SafeAreaView>
     );
 }
-
 
 const styles = StyleSheet.create({
     spaceVerticalHalf: {
@@ -512,7 +500,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     flatListContainer: {
-        height: screenHeight * 0.55
+        height: screenHeight * 0.50
     },
     horizontalCardContainer: {
         width: '100%',
@@ -570,8 +558,6 @@ const styles = StyleSheet.create({
         textAlign: 'left'
     },
 
-
-
     statusBg: {
         backgroundColor: '#40BF6A1A',
         borderColor: '#40BF6A',
@@ -592,7 +578,6 @@ const styles = StyleSheet.create({
     //     borderWidth: 1, 
     // },
 
-
     actionBg: {
         backgroundColor: '#FFDD55',
         borderColor: '#FFDD55',
@@ -609,7 +594,6 @@ const styles = StyleSheet.create({
         paddingVertical: 6,
         borderWidth: 1
     },
-
 
     subTitleBg: {
         width: screenWidth * 0.45,
@@ -642,8 +626,6 @@ const styles = StyleSheet.create({
         marginLeft: 15,
         marginRight: 40,
     },
-
-
 
     iconStyle: {
         width: 50,
@@ -759,7 +741,6 @@ const styles = StyleSheet.create({
         zIndex: 1, // Ensures content is above the background
         paddingVertical: 20,
     },
-
 
     background: {
         flex: 1,

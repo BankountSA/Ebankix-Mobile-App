@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Modal, View, TouchableOpacity, Text, Image, StyleSheet, Dimensions } from 'react-native';
-import Pdf from 'react-native-pdf';
+import { WebView } from 'react-native-webview';
 
 const ProofImageModal = ({ isVisible, onClose, proofImageUrl }) => {
   const [error, setError] = useState(false);
@@ -32,11 +32,13 @@ const ProofImageModal = ({ isVisible, onClose, proofImageUrl }) => {
               onError={() => setError(true)}
             />
           )}
-          {fileType === 'pdf' && (
-            <Pdf
-              source={{ uri: proofImageUrl, cache: true }}
+          {fileType === 'pdf' && !error && (
+            <WebView
+              source={{ uri: proofImageUrl }}
               style={styles.pdfViewer}
+              originWhitelist={["*"]}
               onError={() => setError(true)}
+              allowFileAccess
             />
           )}
           {error && <Text style={styles.errorText}>Error loading file</Text>}

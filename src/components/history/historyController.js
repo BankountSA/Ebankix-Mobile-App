@@ -3,7 +3,7 @@ import { SwapHistoryResponse } from "../../model/swapHistory/swapHistoryModel";
 import { ServerException, UnauthorisedException, NotFoundException } from "../../utils/exception";
 
 
-export const handleSwapHistory = async (setLoading, setData) => {
+export const handleSwapHistory = async (setLoading, setData, toastRef) => {
 
   console.log('handleSwapHistory called with:');
   setLoading(true);
@@ -31,7 +31,8 @@ export const handleSwapHistory = async (setLoading, setData) => {
     setLoading(false);
 
     if (error instanceof UnauthorisedException) {
-      toastRef.current?.show(error.message, 'error', 400);
+      return;
+     // toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof NotFoundException) {
       toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof ServerException) {
@@ -42,7 +43,7 @@ export const handleSwapHistory = async (setLoading, setData) => {
   }
 };
 
-export const handleSwapHistoryFilter = async (fromDate, toDate, type, setLoading, setData) => {
+export const handleSwapHistoryFilter = async (fromDate, toDate, type, setLoading, setData, toastRef) => {
 
   console.log('handleSwapHistoryFilter called with:');
   setLoading(true);
@@ -70,7 +71,8 @@ export const handleSwapHistoryFilter = async (fromDate, toDate, type, setLoading
     setLoading(false);
 
     if (error instanceof UnauthorisedException) {
-      toastRef.current?.show(error.message, 'error', 400);
+      return;
+     // toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof NotFoundException) {
       toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof ServerException) {

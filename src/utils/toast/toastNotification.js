@@ -1,211 +1,182 @@
-import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Image, LayoutChangeEvent, StyleSheet } from 'react-native';
-import Animated, {
-  Easing,
-  Extrapolation,
-  interpolate,
-  runOnJS,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withTiming
-} from 'react-native-reanimated';
+import React, {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState
+} from 'react';
+import { Animated, Image, StyleSheet, Text, View } from 'react-native';
 
-const ToastNotification = React.forwardRef(({ duration = 400, onHide }, ref) => {
-  const [textLength, setTextLength] = useState(0);
-  const [toastHeight, setToastHeight] = useState(0);
+const DEFAULT_ANIMATION_DURATION = 600;
+const DEFAULT_AUTO_HIDE_DELAY = 2000;
+
+const ICONS = {
+  success: require('../../../assets/icon/ok.png'),
+  error: require('../../../assets/icon/error.png'),
+  info: require('../../../assets/icon/info.png')
+};
+
+const BACKGROUND_COLORS = {
+  success: '#1f8503',
+  error: '#f00a1d',
+  info: '#0F52B9'
+};
+
+const getBackgroundColor = (type) => BACKGROUND_COLORS[type] || '#2b2b2b';
+
+const ToastNotification = forwardRef(({ autoHideDuration = DEFAULT_AUTO_HIDE_DELAY, onHide }, ref) => {
   const [config, setConfig] = useState({
     text: undefined,
-    type: undefined,
-    duration: 0
+    type: 'info',
+    animationDuration: DEFAULT_ANIMATION_DURATION
   });
+  const [opacity] = useState(() => new Animated.Value(0));
+  const [translateY] = useState(() => new Animated.Value(-60));
+  const hideTimeout = useRef(null);
+  const isVisibleRef = useRef(false);
 
-  const visibleState = useRef(false);
-  const timer = useRef(null);
-
-  const transY = useSharedValue(0);
-  const transX = useSharedValue(0);
-
-  useImperativeHandle(ref, () => ({
-    show,
-    hide
-  }));
-
-  useEffect(() => {
-    if (textLength && toastHeight && config.text) {
-      transX.value = textLength + 15;
-      showToast();
-      timer.current = setTimeout(() => {
-        hideToast();
-      }, 2000);
+  const clearScheduledHide = useCallback(() => {
+    if (hideTimeout.current) {
+      clearTimeout(hideTimeout.current);
+      hideTimeout.current = null;
     }
+  }, []);
 
-    return () => {
-      if (timer.current) {
-        clearTimeout(timer.current);
+  const hideToast = useCallback(
+    (callback) => {
+      const duration = config.animationDuration || DEFAULT_ANIMATION_DURATION;
+
+      clearScheduledHide();
+
+      if (!isVisibleRef.current) {
+        if (callback) {
+          callback();
+        }
+        return;
       }
-    };
-  }, [config, toastHeight, textLength]);
 
-  useEffect(() => {
-    if (toastHeight) {
-      transY.value = -toastHeight;
-    }
-  }, [toastHeight]);
-
-  const rView = useAnimatedStyle(() => {
-    return {
-      transform: [{ translateY: transY.value }],
-      opacity: interpolate(transY.value, [-toastHeight, 80], [0, 1], Extrapolation.CLAMP)
-    };
-  }, [toastHeight]);
-
-  const rOuterView = useAnimatedStyle(() => {
-    return {
-      transform: [{ translateX: -Math.max(transX.value, 1) / 2 }]
-    };
-  }, []);
-
-  const rInnerView = useAnimatedStyle(() => {
-    return {
-      transform: [{ translateX: transX.value }]
-    };
-  }, []);
-
-  const rText = useAnimatedStyle(() => {
-    return {
-      opacity: interpolate(transX.value, [0, textLength], [1, 0])
-    };
-  }, [textLength]);
-
-  return (
-    <Animated.View onLayout={handleViewLayout} style={[styles.container, rView]}>
-      <Animated.View style={[styles.outerContainer, rOuterView]}>
-        <Animated.View style={[styles.innerContainer, rInnerView, { backgroundColor: generateBackgroundColor() }]}>
-          {generateImage() && <Image source={generateImage()} style={styles.image} />}
-          <Animated.Text onLayout={handleTextLayout} style={[styles.text, rText]} ellipsizeMode="tail">{config?.text}</Animated.Text>
-        </Animated.View>
-      </Animated.View>
-    </Animated.View>
+      Animated.parallel([
+        Animated.timing(opacity, { toValue: 0, duration, useNativeDriver: true }),
+        Animated.timing(translateY, { toValue: -60, duration, useNativeDriver: true })
+      ]).start(() => {
+        isVisibleRef.current = false;
+        setConfig((prev) => ({ ...prev, text: undefined }));
+        if (onHide) {
+          onHide();
+        }
+        if (callback) {
+          callback();
+        }
+      });
+    },
+    [clearScheduledHide, config.animationDuration, onHide, opacity, translateY]
   );
 
-  function show(text, type, duration) {
-    setConfig({ text, type, duration });
+  const showToast = useCallback(
+    (text, type = 'info', animationDuration = DEFAULT_ANIMATION_DURATION) => {
+      if (!text) {
+        return;
+      }
+
+      const duration =
+        typeof animationDuration === 'number' && animationDuration > 0
+          ? animationDuration
+          : DEFAULT_ANIMATION_DURATION;
+
+      clearScheduledHide();
+
+      opacity.stopAnimation();
+      translateY.stopAnimation();
+      opacity.setValue(0);
+      translateY.setValue(-60);
+
+      setConfig({ text, type, animationDuration: duration });
+      isVisibleRef.current = true;
+
+      Animated.parallel([
+        Animated.timing(opacity, { toValue: 1, duration, useNativeDriver: true }),
+        Animated.timing(translateY, { toValue: 0, duration, useNativeDriver: true })
+      ]).start(() => {
+        if (autoHideDuration > 0) {
+          hideTimeout.current = setTimeout(() => {
+            hideToast();
+          }, autoHideDuration);
+        }
+      });
+    },
+    [autoHideDuration, clearScheduledHide, hideToast, opacity, translateY]
+  );
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      show: showToast,
+      hide: hideToast
+    }),
+    [hideToast, showToast]
+  );
+
+  useEffect(() => clearScheduledHide, [clearScheduledHide]);
+
+  if (!config.text) {
+    return null;
   }
 
-  function hide(callback) {
-    hideToast(callback);
-  }
+  const iconSource = ICONS[config.type];
+  const backgroundColor = getBackgroundColor(config.type);
 
-  function generateImage() {
-    if (config?.type === 'success') {
-      return require('../../../assets/icon/ok.png');
-    } else if (config?.type === 'error') {
-      return require('../../../assets/icon/error.png');
-    } else if (config?.type === 'info') {
-      return require('../../../assets/icon/info.png');
-    } else {
-      return null;
-    }
-  }
-
-  function generateBackgroundColor() {
-    if (config?.type === 'success') {
-      return '#1f8503';
-    } else if (config?.type === 'error') {
-      return '#f00a1d';
-    } else if (config?.type === 'info') {
-      return '#0F52B9';
-    } else {
-      return null;
-    }
-  }
-
-  function showToast() {
-    if (!visibleState.current) {
-      visibleState.current = true;
-      transY.value = withTiming(80, { duration: config.duration });
-      transX.value = withDelay(config.duration, withTiming(0, { duration: config.duration }));
-    }
-  }
-
-  function hideToast(callback) {
-    if (timer.current) {
-      clearTimeout(timer.current);
-    }
-    transX.value = withTiming(textLength + 12, { duration });
-    transY.value = withDelay(config.duration, withTiming(-toastHeight, { duration: config.duration, easing: Easing.bezierFn(0.36, 0, 0.66, -0.56) }, () => {
-      runOnJS(handleOnFinish)(callback);
-    }));
-  }
-
-  function handleOnFinish(callback) {
-    setConfig({
-      text: undefined,
-      type: undefined,
-      duration: 0
-    });
-    if (onHide) {
-      onHide();
-    }
-    if (callback) {
-      setTimeout(() => {
-        callback();
-      }, 100);
-    }
-    visibleState.current = false;
-  }
-
-  function handleTextLayout(event) {
-    if (textLength !== event.nativeEvent.layout.width) {
-      setTextLength(Math.floor(event.nativeEvent.layout.width));
-    }
-  }
-
-  function handleViewLayout(event) {
-    if (toastHeight !== event.nativeEvent.layout.height) {
-      setToastHeight(event.nativeEvent.layout.height);
-    }
-  }
+  return (
+    <Animated.View pointerEvents="none" style={[styles.container, { opacity }, { transform: [{ translateY }] }]}>
+      <View style={[styles.toast, { backgroundColor }]}>
+        {iconSource ? <Image source={iconSource} style={styles.icon} /> : null}
+        <Text style={styles.text} numberOfLines={2}>
+          {config.text}
+        </Text>
+      </View>
+    </Animated.View>
+  );
 });
 
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    top: 0,
-    alignSelf: 'center',
+    top: 100,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    paddingHorizontal: 24,
     zIndex: 100,
-    marginHorizontal: 20,
+    elevation: 100
   },
-  outerContainer: {
-    overflow: 'hidden',
-    borderRadius: 50,
-    maxWidth: '100%', // Limits the width to 90% of the parent container
-    alignSelf: 'center'
-  },
-  innerContainer: {
-
+  toast: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    padding: 15,
-    borderRadius: 40
+    minHeight: 50,
+    borderRadius: 28,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    maxWidth: '90%',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    alignContent:"center",
+    shadowOffset: { width: 0, height: 4 }
   },
-  image: {
+  icon: {
     width: 20,
     height: 20,
-    //    marginRight: 12,  // Add space between the icon and text
-
+    marginRight: 12,
+    resizeMode: 'contain'
   },
   text: {
-    color: 'white',
+    color: '#fff',
     fontWeight: '600',
     fontSize: 15,
     fontFamily: 'DMSans-Regular',
-
-    marginLeft: 12,
+    flexShrink: 1, 
     textAlign: 'center',
-
+   
   }
 });
 

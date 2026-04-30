@@ -3,7 +3,7 @@ import { SendMessageResponse } from "../../model/chat/sendMessageModel";
 import { TicketChatResponse } from "../../model/support/viewTicketModel";
 import { NotFoundException, ServerException, UnauthorisedException } from "../../utils/exception";
 
-export const handleViewChat = async ( {ticketId}, setData, setLoading) => {
+export const handleViewChat = async ( {ticketId}, setData, setLoading, toastRef) => {
     console.log('handleViewChat called with:', ticketId);
     setLoading(true);
 
@@ -11,7 +11,6 @@ export const handleViewChat = async ( {ticketId}, setData, setLoading) => {
         const response = await ViewTicketAPI.viewChat(ticketId);
 
         console.log('ViewTicketAPI response:', response); 
-
         console.log('Response Data:', response.data);
         console.log('Success here is:', response.data.success);
 
@@ -28,7 +27,8 @@ export const handleViewChat = async ( {ticketId}, setData, setLoading) => {
         setLoading(false);
 
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+           return;
+            // toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {
@@ -57,9 +57,9 @@ export const handleSendMessage = async ({ ticketId, message }, setData, setLoadi
                 try {
                     await handleViewChat({ ticketId }, setData, setLoading);
                 } catch (error) {
-                    console.error('Error in handleViewChat:', error);
+                    console.log('Error in handleViewChat:', error);
                 }
-            }, 2000);
+            }, 1000);
         }
 
         
@@ -67,7 +67,8 @@ export const handleSendMessage = async ({ ticketId, message }, setData, setLoadi
         setLoading(false);
 
         if (error instanceof UnauthorisedException) {
-            toastRef.current?.show(error.message, 'error', 400);
+            return;
+           //toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof NotFoundException) {
             toastRef.current?.show(error.message, 'error', 400);
         } else if (error instanceof ServerException) {

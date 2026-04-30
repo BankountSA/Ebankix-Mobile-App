@@ -1,28 +1,29 @@
-import { View, Text, StatusBar, SafeAreaView, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
+import { View, Text, StatusBar, Image, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
 import React, { useState, useEffect, useRef } from 'react';
 import { useTheme } from '../../../context/ThemeProvider';
 import { useNavigation } from '@react-navigation/native'; // Import navigation
 import Loader from '../../../utils/loader';
 import TextStyle from '../../../styles/TextStyle/textStyle';
-import { activityLog, handleUserDetails } from './summaryController';
+import { activityLog, handleUserDetails } from '../../myAccount/summary/summaryController';
 import ShimmerPlaceholder from 'react-native-shimmer-placeholder';
 import { useAnimatedStyle, withTiming } from 'react-native-reanimated';
-import { handleViewTransaction } from './viewPendingTransactionController';
+import { handlePendingViewTransaction, handleViewTransaction } from './viewPendingTransactionController';
 import LightBackIcon from '../../../styles/commonSVG/light/lightBack';
 import DarkBackIcon from '../../../styles/commonSVG/dark/darkBack';
 import { widthPercentageToDP as wp, heightPercentageToDP as hp } from 'react-native-responsive-screen';
 import { ScaledSheet, scale, moderateScale, verticalScale } from 'react-native-size-matters';
 import ToastNotification from '../../../utils/toast/toastNotification';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
-
 
 export default function ViewPendingTransaction({ route }) {
 
     const { txnId } = route.params;
 
     const toastRef = useRef(null);
+    const [isOwtDetail, setIsOwtDetail] = useState(false);
 
     const [data, setData] = useState([]);
     const [viewableItems, setViewableItems] = useState([]);
@@ -37,10 +38,10 @@ export default function ViewPendingTransaction({ route }) {
             try {
                 await Promise.all([
                     console.log('txnId==>', txnId),
-                    handleViewTransaction({ txnId }, setData, setIsLoading, toastRef),
+                    handlePendingViewTransaction({ txnId }, setData, setIsLoading, toastRef),
                 ]);
             } catch (error) {
-                console.error("Error fetching data:", error);
+                console.log("Error fetching data:", error);
             }
 
             setIsLoading(false);
@@ -49,16 +50,9 @@ export default function ViewPendingTransaction({ route }) {
         fetchData();
     }, []);
 
-
-    const onViewableItemsChanged = ({ viewableItems }) => {
-        setViewableItems(viewableItems.map((item) => item.item.id));
-    };
-
-
     useEffect(() => {
         console.log("Updated Data:", data);
     }, [data]);
-
 
     useEffect(() => {
         const backAction = () => {
@@ -88,8 +82,6 @@ export default function ViewPendingTransaction({ route }) {
                     >
                         {isLightTheme ? <LightBackIcon /> : <DarkBackIcon />}
                     </TouchableOpacity>
-
-
 
                     <View style={{ paddingLeft: moderateScale(60), top: moderateScale(5) }}>
                         <Text style={TextStyle(theme).title}>Transaction Details</Text>
@@ -156,7 +148,6 @@ export default function ViewPendingTransaction({ route }) {
                                 </View>
                             )}
 
-
                         </View>
 
                         <View style={styles.spaceVerticalSmall} />
@@ -184,8 +175,6 @@ export default function ViewPendingTransaction({ route }) {
                         </View>
                         <View style={styles.spaceVerticalSmall} />
 
-
-
                         <View style={styles.rowStyle}>
                             {isLoading ? (
                                 <ShimmerPlaceholder style={styles.shimmerBox} />
@@ -196,8 +185,6 @@ export default function ViewPendingTransaction({ route }) {
                                     <Text style={TextStyle(theme).endboldText}>{data[0]?.transaction?.id}</Text>
                                 </View>
                             )}
-
-
 
                             {isLoading ? (
                                 <ShimmerPlaceholder style={styles.shimmerBox} />
@@ -214,7 +201,6 @@ export default function ViewPendingTransaction({ route }) {
                                             <Text style={TextStyle(theme).statusText}>Pending</Text>
                                         </View>
                                     )}
-
 
                                 </View>
                             )}
@@ -279,7 +265,6 @@ export default function ViewPendingTransaction({ route }) {
                                 </View>
                             )}
 
-
                         </View>
                         <View style={styles.spaceVerticalSmall} />
                         <View style={styles.sideMenuRowStyle}>
@@ -335,7 +320,6 @@ export default function ViewPendingTransaction({ route }) {
                                     <Text style={TextStyle(theme).endboldText}></Text>
                                 </View>
                             )}
-
 
                         </View>
 
@@ -399,7 +383,6 @@ export default function ViewPendingTransaction({ route }) {
                                 </View>
                             )}
 
-
                         </View>
                         <View style={styles.spaceVerticalSmall} />
                         <View style={styles.sideMenuRowStyle}>
@@ -456,7 +439,6 @@ export default function ViewPendingTransaction({ route }) {
                                 </View>
                             )}
 
-
                         </View>
 
                     </View>
@@ -464,22 +446,11 @@ export default function ViewPendingTransaction({ route }) {
 
                 </ScrollView>
 
-
             </View>
-
-
-
-
-
-
-
-
-
 
         </SafeAreaView>
     );
 }
-
 
 const styles = StyleSheet.create({
 
@@ -663,7 +634,6 @@ const styles = StyleSheet.create({
         flexDirection: 'column',
 
     },
-
 
     rowButton: {
         flexDirection: 'row',

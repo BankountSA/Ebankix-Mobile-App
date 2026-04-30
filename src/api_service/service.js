@@ -1,53 +1,75 @@
 import axios from 'axios';
-import { getUserData, setUserData } from '../utils/storage';
+import { clearUserData, getUserData, setUserData } from '../utils/storage';
 import { UnauthorisedException, NotFoundException, ServerException, FetchDataException, BadRequestException } from '../utils/exception';
 import { EnableGoogleErrorResponse } from '../model/google2FA/EnableGoogleErrorModel';
 import { EnableEmailErrorResponse } from '../model/email2FA/enableEmailErrorModel';
 import { ResetErrorResponse } from '../model/forgotPassword/resetPasswordErrorResponse';
-import RNFS from 'react-native-fs';
-import { Platform, PermissionsAndroid, ToastAndroid } from 'react-native';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
+import { Platform, ToastAndroid, Alert } from 'react-native';
 import { Buffer } from 'buffer';
 import { debounce } from 'lodash';
 import { TBUErrorData, TBUErrorResponse } from '../model/tbu/tbuErrorModel';
-import { config } from 'process';
+import { navigateToLogin, resetToLogin } from '../components/navigationService';
+import { safeApiCall } from '../components/networkCheck';
+import NetInfo from '@react-native-community/netinfo';
+import { useSessionStore } from '../utils/sessionStore';
+import { IWTErrorResponse } from '../model/iwt/iwtBankErrorResponse';
+import { RegisterErrorResponse } from '../model/register/registerErrorModel';
+import { ProfileValidationErrorResponse } from '../model/myAccount/profileImageUpload/updateProfileErrorModel';
+import { FileDetailErrorResponse } from '../model/myAccount/file/fileDetailsErrorModel';
+import { AccountListErrorResponse } from '../model/accountList/accountListErrorModel';
+import { DeleteOTPErrorResponse } from '../model/deleteUser/deleteUserOTPerrorModel';
 
-const BASE_URL = 'https://new.demozab.com/ebankix/ebankix-api/public/api/';
+
+// const BASE_URL = 'https://new.demozab.com/ebankix/ebankix-api/public/api/';
+const BASE_URL = 'https://api.ebankix.com/api/';
 
 const apiClient = axios.create({
   baseURL: BASE_URL,
   headers: {
     'Content-Type': 'application/json',
+    'X-Client-Type': 'mobile',
+
   },
 });
 
-async function requestStoragePermission() {
-  if (Platform.OS === 'android') {
-    try {
-      const granted = await PermissionsAndroid.request(
-        PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE,
-        {
-          title: 'Storage Permission Required',
-          message: 'App needs access to your storage to download files',
-        }
-      );
-      return granted === PermissionsAndroid.RESULTS.GRANTED;
-    } catch (err) {
-      console.warn(err);
-      Alert.alert('Permission Error', 'Failed to request storage permission.');
-      return false;
+apiClient.interceptors.request.use(
+  async (config) => {
+    const netState = await NetInfo.fetch();
+    if (!netState.isConnected) {
+      // Cancel request and throw
+      return Promise.reject({ message: 'No internet connection', isNetworkError: true });
     }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
   }
-  return true; // iOS doesn't require explicit permission
-}
+);
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    if (error.response?.status === 401) {
+      console.log('⚠️ 401 Unauthorized - logging out...');
+      await clearUserData();
+      useSessionStore.getState().expireSession();
+    }
+    return Promise.reject(error);
+  }
+);
+
 
 export const LoginAPI = {
-  login: async (email_or_username, password, device_id, device_type) => {
-    console.log("API call initiated with:", { email_or_username, password, device_id, device_type });
+  login: async (email_or_username, password, device_token, device_id, device_type) => {
+    console.log("API call initiated with:", { email_or_username, password, device_token, device_id, device_type });
 
     try {
       const response = await apiClient.post('login', {
         email_or_username,
         password,
+        device_token,
         device_id,
         device_type,
       });
@@ -57,9 +79,11 @@ export const LoginAPI = {
 
     } catch (error) {
       // Network issues
-      let statusCode = error.response?.statusCode ?? 408; // 408 (Request Timeout)
+      let statusCode = error.response?.status ?? 408; // 408 (Request Timeout)
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         // NotFoundException
         throw new NotFoundException('Page Not Found');
@@ -136,6 +160,8 @@ export const LoginTwoFAGoogleVerifyAPI = {
 
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 400) {
         console.log('Raw Error Data:', error.response?.data);
         const errorData = EnableGoogleErrorResponse.fromJson(error.response?.data);
@@ -170,9 +196,9 @@ export const DisableTfaGoogleAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -213,9 +239,11 @@ export const DisableTfaEmailAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -231,6 +259,7 @@ export const DisableTfaEmailAPI = {
 export const RegisterAPI = {
   register: async (profile_type, name, firstname, lastname, email, confirm_email, password, confirm_password, question, answer, agreeTerms) => {
     try {
+
       const response = await apiClient.post('register', {
         profile_type,
         name,
@@ -244,17 +273,26 @@ export const RegisterAPI = {
         answer,
         agreeTerms
       });
+      console.log('Registered response>>>>:', response);
+
       return response;
+
     } catch (error) {
       // Network issues
-      let statusCode = error.response?.statusCode ?? 408; // 408 (Request Timeout)
+      let statusCode = error.response?.status ?? 408; // 408 (Request Timeout)
       if (statusCode === 401) {
-        // Unauthorized error, throw UnauthorisedException
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         // NotFoundException
         throw new NotFoundException('Page Not Found');
-      } else if (statusCode === 500) {
+      }
+      else if (statusCode === 400) {
+        const errorData = RegisterErrorResponse.fromJson(error.response?.data);
+        throw new BadRequestException(errorData);
+      }
+      else if (statusCode === 500) {
         // Internal Server Error
         throw new ServerException('Internal Server Error');
       }
@@ -277,9 +315,11 @@ export const ForgetPasswordAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -308,9 +348,11 @@ export const ResetPasswordAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 400) {
         const errorData = ResetErrorResponse.fromJson(error.response?.data);
         throw new BadRequestException(errorData);
@@ -345,9 +387,9 @@ export const TwofaEMailSendOTPAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -379,9 +421,11 @@ export const ResendEmailOTPAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -414,6 +458,8 @@ export const TwoFaEmailEnableAPI = {
 
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 400) {
         console.log('Raw Error Data:', error.response?.data);
         const errorData = EnableEmailErrorResponse.fromJson(error.response?.data);
@@ -449,9 +495,11 @@ export const SecurityQuestionListAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -484,9 +532,11 @@ export const SecurityQuestionCreateAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -517,9 +567,11 @@ export const LogoutAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException('Unauthorised');
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
 
 
       } else if (statusCode === 404) {
@@ -550,9 +602,11 @@ export const DashboardAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -583,9 +637,11 @@ export const GenerateSecretKeyAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -618,6 +674,8 @@ export const TwoFAEnableGoogleAPI = {
 
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 400) {
         console.log('Raw Error Data:', error.response?.data);
         const errorData = EnableGoogleErrorResponse.fromJson(error.response?.data);
@@ -657,12 +715,16 @@ export const ProfileUpdateAPI = {
       console.log("❌ API Request Failed:", error);
 
       if (error.response) {
-        console.log("📩 Server Response Data:", error.response);
+        console.log("📩 Server Response Data:", error.response.data);
       }
       let statusCode = error.response?.status ?? 408; // ✅ Fix status retrieval
 
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+      } else if (statusCode === 400) {
+        const errorData = ProfileValidationErrorResponse.fromJson(error.response?.data);
+        throw new BadRequestException(errorData);
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -693,10 +755,10 @@ export const ProfileImageUploadAPI = {
       console.log("✅ Profile Image Upload API Response:", response);
       return response;
     } catch (error) {
-      // console.log("error", error.response.data )
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -709,11 +771,13 @@ export const ProfileImageUploadAPI = {
   },
 };
 
+
+
 export const FileDetailsAPI = {
   fileDetail: async () => {
 
     try {
-      console.log('handleFileDetails called with: three');
+      console.log('handleFileDetails called with: three 12345');
 
       const userData = await getUserData();
       const token = userData?.token;
@@ -726,10 +790,89 @@ export const FileDetailsAPI = {
 
       return response;
 
+
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+      } else if (statusCode === 400) {
+        console.log('Raw Error Data:', error.response?.data);
+        const errorData = FileDetailErrorResponse.fromJson(error.response?.data);
+        console.log('Parsed Error Data:', errorData);
+        throw new BadRequestException(errorData);
+      } else if (statusCode === 404) {
+        throw new NotFoundException('Page Not Found');
+      } else if (statusCode === 500) {
+        throw new ServerException('Internal Server Error');
+      }
+      else {
+        throw error;
+      }
+    }
+  },
+};
+
+
+export const FileDeleteConfig = {
+  fileDelete: async () => {
+
+    try {
+      const userData = await getUserData();
+      const token = userData?.token;
+      const response = await apiClient.get('system-Config-Setting', {
+        headers: {
+          "Authorization": `Bearer ${token}`,
+        },
+      });
+
+      console.log('response data:', response);
+
+      return response;
+
+    } catch (error) {
+      let statusCode = error.response?.status ?? 408;
+      if (statusCode === 401) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+      } else if (statusCode === 404) {
+        throw new NotFoundException('Page Not Found');
+      } else if (statusCode === 500) {
+        throw new ServerException('Internal Server Error');
+      }
+      else {
+        console.log(error);
+
+        throw error;
+      }
+    }
+  },
+};
+
+
+export const FileDeleteAPI = {
+  deleteFile: async (fileID) => {
+    try {
+      const userData = await getUserData();
+      const token = userData?.token;
+      const response = await apiClient.post('file-delete', {
+        fileID
+      }, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      // console.log('response data:', response); 
+
+
+      return response;
+
+    } catch (error) {
+      let statusCode = error.response?.status ?? 408;
+      if (statusCode === 401) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -762,9 +905,10 @@ export const ProofImageUploadAPI = {
       return response;
     } catch (error) {
       // console.log("error", error.response.data )
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -793,9 +937,10 @@ export const UserDetailsAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -813,7 +958,7 @@ export const CreateSettingsAPI = {
     try {
       const userData = await getUserData();
       const token = userData?.token;
-      const response = await apiClient.post('create-user-Settings', payload , {
+      const response = await apiClient.post('create-user-Settings', payload, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -822,9 +967,10 @@ export const CreateSettingsAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -837,6 +983,8 @@ export const CreateSettingsAPI = {
   },
 };
 
+
+
 export const GetUserSettingsAPI = {
   getSettings: async () => {
 
@@ -848,15 +996,16 @@ export const GetUserSettingsAPI = {
           "Authorization": `Bearer ${token}`,
         },
       });
-    
+
       console.log('response data:', response);
 
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408; 
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -873,14 +1022,14 @@ export const GetUserSettingsAPI = {
 
 
 export const SupportTicketListAPI = {
-  
+
   ticketList: async (type) => {
-    console.log('API calling....:', );
+    console.log('API calling....:',);
 
     try {
       const userData = await getUserData();
       const token = userData?.token;
-      console.log('API calling...2........:' );
+      console.log('API calling...2........:');
       console.log('API calling...2........:', token);
 
 
@@ -897,9 +1046,10 @@ export const SupportTicketListAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -937,6 +1087,7 @@ export const SupportTicketWithFilter = {
 
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
       } else if (statusCode === 400) {
         throw new BadRequestException(error);
       } else if (statusCode === 404) {
@@ -944,7 +1095,7 @@ export const SupportTicketWithFilter = {
       } else if (statusCode === 500) {
         throw new ServerException('Internal Server Error');
       } else {
-        console.log('ERROR',error);
+        console.log('ERROR', error);
         throw error;
       }
     }
@@ -971,6 +1122,8 @@ export const ViewTicketAPI = {
 
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -1002,6 +1155,7 @@ export const OutgoingMessageAPI = {
 
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -1029,9 +1183,11 @@ export const ActivityListAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -1067,9 +1223,11 @@ export const ChangePasswordAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -1105,9 +1263,11 @@ export const KycDetailsAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -1136,9 +1296,11 @@ export const CountryListAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -1171,9 +1333,11 @@ export const KycSubmit = {
       console.log("✅ KYC API Response:", response);
       return response;
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -1193,7 +1357,7 @@ export const OndatoKYCAPI = {
       const userData = await getUserData();
       const token = userData?.token;
       const response = await apiClient.post('ondatoKycTokenData', {
-      
+
       }, {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -1205,10 +1369,12 @@ export const OndatoKYCAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.status ?? 408; 
+      let statusCode = error.response?.status ?? 408;
 
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 400) {
         throw new BadRequestException(error);
       } else if (statusCode === 404) {
@@ -1229,7 +1395,7 @@ export const KYC_Status_CheckAPI = {
       const userData = await getUserData();
       const token = userData?.token;
       const response = await apiClient.post('get_ondatoKyc_data', {
-      
+
       }, {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -1241,10 +1407,12 @@ export const KYC_Status_CheckAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.status ?? 408; 
+      let statusCode = error.response?.status ?? 408;
 
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 400) {
         throw new BadRequestException(error);
       } else if (statusCode === 404) {
@@ -1277,10 +1445,12 @@ export const CreateTicketAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.status ?? 408; 
+      let statusCode = error.response?.status ?? 408;
 
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 400) {
         throw new BadRequestException(error);
       } else if (statusCode === 404) {
@@ -1310,9 +1480,15 @@ export const AllAccountTransactionAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+      }
+      else if (statusCode === 400) {
+        console.log('Raw Error Data:', error.response?.data);
+        const errorData = AccountListErrorResponse.fromJson(error.response?.data);
+        console.log('Parsed Error Data:', errorData);
+        throw new BadRequestException(errorData);
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -1341,9 +1517,11 @@ export const AllAccountTransactionWithFilterAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -1373,10 +1551,11 @@ export const SpecificTransactionStatementAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
-      } else if (statusCode === 404) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+      }
+      else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
         throw new ServerException('Internal Server Error');
@@ -1394,8 +1573,8 @@ export const SpecificTransactionFilterAPI = {
       const userData = await getUserData();
       const token = userData?.token;
       const response = await apiClient.post('get-user-transactions', {
-        account_number, 
-        from_date, 
+        account_number,
+        from_date,
         to_date
       }, {
         headers: {
@@ -1406,10 +1585,11 @@ export const SpecificTransactionFilterAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
-      } else if (statusCode === 404) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+      }
+      else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
         throw new ServerException('Internal Server Error');
@@ -1422,20 +1602,12 @@ export const SpecificTransactionFilterAPI = {
 };
 
 export async function DownloadFileAPI(filename) {
-  // Request storage permission
-  const hasPermission = await requestStoragePermission();
-  if (!hasPermission) {
-    Alert.alert('Permission Denied', 'Storage permission is required to download files.');
-    return;
-  }
-
-  // Retrieve user data and token
   const userData = await getUserData();
   const token = userData?.token;
 
   if (!token) {
     Alert.alert('Authentication Error', 'User token is missing.');
-    return;
+    return null;
   }
 
   try {
@@ -1447,7 +1619,7 @@ export async function DownloadFileAPI(filename) {
         Authorization: `Bearer ${token}`,
         'Content-Type': 'multipart/form-data',
       },
-      responseType: 'arraybuffer', 
+      responseType: 'arraybuffer',
     });
 
     if (!response || !response.data) {
@@ -1460,11 +1632,11 @@ export async function DownloadFileAPI(filename) {
       throw new Error('Unsupported file type');
     }
 
-    const downloadDir = Platform.OS === 'android' ? RNFS.DownloadDirectoryPath : RNFS.DocumentDirectoryPath;
-    const filePath = `${downloadDir}/${filename}`;
+    const directory = FileSystem.documentDirectory ?? FileSystem.cacheDirectory;
+    const filePath = `${directory}${filename}`;
 
-    const fileData = response.data;
-    await RNFS.writeFile(filePath, Buffer.from(fileData).toString('base64'), 'base64');
+    const fileData = Buffer.from(response.data).toString('base64');
+    await FileSystem.writeAsStringAsync(filePath, fileData, { encoding: FileSystem.EncodingType.Base64 });
     console.log('File downloaded and saved to:', filePath);
 
     const message = `File downloaded to ${filePath}`;
@@ -1474,10 +1646,19 @@ export async function DownloadFileAPI(filename) {
       Alert.alert('Download Complete', message);
     }
 
+    try {
+      const canShare = await Sharing.isAvailableAsync();
+      if (canShare) {
+        await Sharing.shareAsync(filePath);
+      }
+    } catch (shareError) {
+      console.log('Unable to share file automatically:', shareError);
+    }
+
     return filePath;
   } catch (error) {
-    console.error('Download error:', error);
     Alert.alert('Download Error', error.message);
+    return null;
   }
 }
 
@@ -1500,17 +1681,55 @@ export const ViewTransactionAPI = {
       let statusCode = error.response?.status ?? 408;
 
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.data?.error || 'Unauthorized');
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+      } else if (statusCode === 400) {
+        throw new BadRequestException(error);
       } else if (statusCode === 404) {
         throw new NotFoundException(error.response?.data?.data?.error || 'Page Not found');
       } else if (statusCode === 500) {
-        throw new ServerException(error.response?.data?.data?.error || 'Something went wrong.' );
+        throw new ServerException(error.response?.data?.data?.error || 'Something went wrong.');
       } else {
         throw error;
       }
     }
   },
 };
+
+
+export const ViewAllTransactionAPI = {
+  viewAllTransaction: async (txn_id) => {
+
+    try {
+      const userData = await getUserData();
+      const token = userData?.token;
+      const response = await apiClient.post('viewalltransactions', {
+        txn_id
+      }, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      return response;
+
+    } catch (error) {
+      let statusCode = error.response?.status ?? 408;
+
+      if (statusCode === 401) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
+      } else if (statusCode === 404) {
+        throw new NotFoundException(error.response?.data?.data?.error || 'Page Not found');
+      } else if (statusCode === 500) {
+        throw new ServerException(error.response?.data?.data?.error || 'Something went wrong.');
+      } else {
+        throw error;
+      }
+    }
+  },
+};
+
+
 
 
 export const ViewPendingTransactionAPI = {
@@ -1532,11 +1751,13 @@ export const ViewPendingTransactionAPI = {
       let statusCode = error.response?.status ?? 408;
 
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.data?.error || 'Unauthorized');
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException(error.response?.data?.data?.error || 'Page Not found');
       } else if (statusCode === 500) {
-        throw new ServerException(error.response?.data?.data?.error || 'Something went wrong.' );
+        throw new ServerException(error.response?.data?.data?.error || 'Something went wrong.');
       } else {
         throw error;
       }
@@ -1561,9 +1782,151 @@ export const AllAccountListAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
+      } else if (statusCode === 404) {
+        throw new NotFoundException('Page Not Found');
+      } else if (statusCode === 500) {
+        throw new ServerException('Internal Server Error');
+      }
+      else {
+        throw error;
+      }
+    }
+  },
+};
+
+export const SendOtpTbaAPI = {
+  sendOtpTBA: async () => {
+    try {
+      const userData = await getUserData();
+      const token = userData?.token;
+      const response = await apiClient.post('sendTBAOtp', {
+
+      }, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      console.log('response data:', response);
+
+
+      return response;
+
+    } catch (error) {
+      let statusCode = error.response?.status ?? 408;
+      if (statusCode === 401) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
+      } else if (statusCode === 404) {
+        throw new NotFoundException('Page Not Found');
+      } else if (statusCode === 500) {
+        throw new ServerException('Internal Server Error');
+      }
+      else {
+        throw error;
+      }
+    }
+  },
+};
+
+
+export const SendOtpTbuAPI = {
+  sendOtpTBU: async () => {
+    try {
+      const userData = await getUserData();
+      const token = userData?.token;
+      const response = await apiClient.post('sendTBUOtp', {
+
+      }, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      console.log('response data:', response);
+
+
+      return response;
+
+    } catch (error) {
+      let statusCode = error.response?.status ?? 408;
+      if (statusCode === 401) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
+      } else if (statusCode === 404) {
+        throw new NotFoundException('Page Not Found');
+      } else if (statusCode === 500) {
+        throw new ServerException('Internal Server Error');
+      }
+      else {
+        throw error;
+      }
+    }
+  },
+};
+
+export const SendOtpOwtAPI = {
+  sendOtpOWT: async () => {
+    try {
+      const userData = await getUserData();
+      const token = userData?.token;
+      const response = await apiClient.post('sendTBUOtp', {
+
+      }, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      console.log('response data:', response);
+
+
+      return response;
+
+    } catch (error) {
+      let statusCode = error.response?.status ?? 408;
+      if (statusCode === 401) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
+      } else if (statusCode === 404) {
+        throw new NotFoundException('Page Not Found');
+      } else if (statusCode === 500) {
+        throw new ServerException('Internal Server Error');
+      }
+      else {
+        throw error;
+      }
+    }
+  },
+};
+
+
+export const RequestOtpAPI = {
+  reqOtp: async () => {
+    try {
+      const userData = await getUserData();
+      const token = userData?.token;
+      const response = await apiClient.get('getRequestOtp', {
+
+      }, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      return response;
+
+    } catch (error) {
+      let statusCode = error.response?.status ?? 408;
+      if (statusCode === 401) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -1587,12 +1950,14 @@ export const fetchTransactionFee = async (from_account, to_account, amount) => {
       { headers: { Authorization: `Bearer ${token}` } }
     );
 
-    return response.data;
+    return response.data.data;
 
   } catch (error) {
-    let statusCode = error.response?.statusCode ?? 408;
+    let statusCode = error.response?.status ?? 408;
     if (statusCode === 401) {
-      throw new UnauthorisedException(error.response?.data?.message);
+      throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
     } else if (statusCode === 404) {
       throw new NotFoundException('Page Not Found');
     } else if (statusCode === 500) {
@@ -1615,12 +1980,13 @@ export const fetchTransactionFeeTBU = async (from_account, to_account, amount) =
       { headers: { Authorization: `Bearer ${token}` } }
     );
 
-    return response.data;
+    return response.data.data;
 
   } catch (error) {
-    let statusCode = error.response?.statusCode ?? 408;
+    let statusCode = error.response?.status ?? 408;
     if (statusCode === 401) {
-      throw new UnauthorisedException(error.response?.data?.message);
+      throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
     } else if (statusCode === 404) {
       throw new NotFoundException('Page Not Found');
     } else if (statusCode === 500) {
@@ -1635,13 +2001,13 @@ export const fetchTransactionFeeTBU = async (from_account, to_account, amount) =
 
 
 export const TbaRequestAPI = {
-  tbaRequest: async (from_account, to_account, amount) => {
+  tbaRequest: async (from_account, to_account, amount, description, otp) => {
 
     try {
       const userData = await getUserData();
       const token = userData?.token;
       const response = await apiClient.post('transfer_accounts_request', {
-        from_account, to_account, amount
+        from_account, to_account, amount, description, otp
       }, {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -1654,6 +2020,13 @@ export const TbaRequestAPI = {
 
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
+      } else if (statusCode === 400) {
+        console.log('Raw Error Data:', error.response?.data);
+        const errorData = error.response?.data?.data?.error;
+        console.log('Parsed Error Data:', errorData);
+        throw new BadRequestException(errorData);
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -1680,9 +2053,11 @@ export const CoinListAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -1710,11 +2085,13 @@ export const RequestWalletAPI = {
 
       return response;
 
-    }catch (error) {
+    } catch (error) {
       let statusCode = error.response?.status ?? 408; // ✅ Fix status retrieval
 
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 400) {
         console.log('Raw Error Data:', error.response?.data);
         const errorData = error.response?.data?.data?.error;
@@ -1755,9 +2132,9 @@ export const TbuRequestAPI = {
     } catch (error) {
       let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        console.log('Raw Error Data:', error.response?.data);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
 
-        throw new UnauthorisedException(error.response?.data?.message);
+
       } else if (statusCode === 400) {
         console.log('Raw Error Data:', error.response?.data);
         const data = TBUErrorResponse.fromJson(error.response?.data ?? {});
@@ -1795,9 +2172,10 @@ export const IwtAccountListAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -1822,12 +2200,14 @@ export const fetchTransactionFeeOWT = async (from_account, currency, amount) => 
       { headers: { Authorization: `Bearer ${token}` } }
     );
 
-    return response.data;
+    return response.data.data;
 
   } catch (error) {
-    let statusCode = error.response?.statusCode ?? 408;
+    let statusCode = error.response?.status ?? 408;
     if (statusCode === 401) {
-      throw new UnauthorisedException(error.response?.data?.message);
+      throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
     } else if (statusCode === 404) {
       throw new NotFoundException('Page Not Found');
     } else if (statusCode === 500) {
@@ -1840,12 +2220,12 @@ export const fetchTransactionFeeOWT = async (from_account, currency, amount) => 
 };
 
 export const IwtBankDetailAPI = {
-  getIwtBank: async (currency) => {
+  getIwtBank: async (account_number) => {
     try {
       const userData = await getUserData();
       const token = userData?.token;
       const response = await apiClient.post('get_iwt_bank', {
-        currency
+        account_number
       }, {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -1855,18 +2235,27 @@ export const IwtBankDetailAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      const statusCode = error.response?.status ?? 408;
+
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+      } else if (statusCode === 400) {
+        const errorData = IWTErrorResponse.fromJson(error.response?.data);
+        console.log('Parsed Error Data OWT>>>>>>>>>>>:', errorData);
+        throw new BadRequestException(errorData);
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
+
       } else if (statusCode === 500) {
         throw new ServerException('Internal Server Error');
-      }
-      else {
+
+      } else {
         throw error;
       }
     }
+
   },
 };
 
@@ -1892,12 +2281,13 @@ export const IwtAccBankAPI = {
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
       }
-      //  else if (statusCode === 400) {
-      //   console.log('Raw Error Data:', error.response?.data);
-      //   const errorData = EnableGoogleErrorResponse.fromJson(error.response?.data);
-      //   console.log('Parsed Error Data:', errorData);
-      //   throw new BadRequestException(errorData);
-      // } 
+      else if (statusCode === 400) {
+        console.log('Raw Error Data:', error.response?.data);
+        const errorData = error.response?.data?.data?.error;
+        console.log('Parsed Error Data:', errorData);
+        throw new BadRequestException(errorData);
+      }
+
       else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -1908,6 +2298,49 @@ export const IwtAccBankAPI = {
     }
   },
 };
+
+export const GenerateUniquePaymentAPI = {
+  generatePayment: async (account) => {
+
+    try {
+      const userData = await getUserData();
+      const token = userData?.token;
+      const response = await apiClient.post('generateUniquePayment', {
+        account
+      }, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      return response;
+
+    } catch (error) {
+      let statusCode = error.response?.status ?? 408;
+
+      if (statusCode === 401) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
+      }
+      else if (statusCode === 400) {
+        console.log('Raw Error Data:', error.response?.data);
+        const errorData = error.response?.data?.data?.error;
+        console.log('Parsed Error Data:', errorData);
+        throw new BadRequestException(errorData);
+      }
+
+      else if (statusCode === 404) {
+        throw new NotFoundException('Page Not Found');
+      } else if (statusCode === 500) {
+        throw new ServerException('Internal Server Error');
+      } else {
+        throw error;
+      }
+    }
+  },
+};
+
+
 
 export const OwtRequestAPI = {
   owtRequest: async (formData) => {
@@ -1932,9 +2365,9 @@ export const OwtRequestAPI = {
     } catch (error) {
       let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        console.log('Raw Error Data:', error.response?.data);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
 
-        throw new UnauthorisedException(error.response?.data?.message);
+
       } else if (statusCode === 400) {
         console.log('Raw Error Data:', error.response?.data);
         const data = error.response?.data;
@@ -1970,15 +2403,14 @@ export const NewsAPI = {
 
     } catch (error) {
       // Network issues
-      let statusCode = error.response?.statusCode ?? 408; // 408 (Request Timeout)
+      let statusCode = error.response?.status ?? 408; // 408 (Request Timeout)
       if (statusCode === 401) {
-        // Unauthorized error, throw UnauthorisedException
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
-        // NotFoundException
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
-        // Internal Server Error
         throw new ServerException('Internal Server Error');
       }
       else {
@@ -1995,7 +2427,7 @@ export const SwapHistoryAPI = {
       const userData = await getUserData();
       const token = userData?.token;
       const response = await apiClient.post('swap-history', {
-        // account, bank_id
+
       }, {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -2008,6 +2440,8 @@ export const SwapHistoryAPI = {
 
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       }
       //  else if (statusCode === 400) {
       //   console.log('Raw Error Data:', error.response?.data);
@@ -2027,7 +2461,7 @@ export const SwapHistoryAPI = {
 };
 export const SwapHistoryFilterAPI
   = {
-    swapFilter: async ( from_date, to_date, type ) => {
+  swapFilter: async (from_date, to_date, type) => {
 
     try {
       const userData = await getUserData();
@@ -2046,6 +2480,8 @@ export const SwapHistoryFilterAPI
 
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       }
       //  else if (statusCode === 400) {
       //   console.log('Raw Error Data:', error.response?.data);
@@ -2084,10 +2520,11 @@ export const CardDetailsAPI = {
 
     } catch (error) {
       // Network issues
-      let statusCode = error.response?.statusCode ?? 408; // 408 (Request Timeout)
+      let statusCode = error.response?.status ?? 408; // 408 (Request Timeout)
       if (statusCode === 401) {
-        // Unauthorized error, throw UnauthorisedException
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         // NotFoundException
         throw new NotFoundException('Page Not Found');
@@ -2120,9 +2557,11 @@ export const CardListAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
 
         throw new NotFoundException('Page Not Found');
@@ -2157,6 +2596,8 @@ export const RequestCardAPI = {
 
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -2189,9 +2630,12 @@ export const DetailsForReqAccAPI = {
       return response;
 
     } catch (error) {
-      let statusCode = error.response?.statusCode ?? 408;
+      let statusCode = error.response?.status ?? 408;
+
       if (statusCode === 401) {
-        throw new UnauthorisedException(error.response?.data?.message);
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -2225,6 +2669,8 @@ export const reqAccPersonalAPI = {
 
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -2257,6 +2703,8 @@ export const reqAccCorporateAPI = {
 
       if (statusCode === 401) {
         throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
       } else if (statusCode === 404) {
         throw new NotFoundException('Page Not Found');
       } else if (statusCode === 500) {
@@ -2266,4 +2714,275 @@ export const reqAccCorporateAPI = {
       }
     }
   },
+};
+
+export const BiometricAuthAPI = {
+  biometric: async (type) => {
+
+    try {
+      const userData = await getUserData();
+      const token = userData?.token;
+      const response = await apiClient.post('enableBiometric', {
+        type
+      }, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      return response;
+
+    } catch (error) {
+      let statusCode = error.response?.status ?? 408;
+
+      if (statusCode === 401) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
+      } else if (statusCode === 404) {
+        throw new NotFoundException(error.response?.data?.data?.error || 'Page Not found');
+      } else if (statusCode === 500) {
+        throw new ServerException(error.response?.data?.data?.error || 'Something went wrong.');
+      } else {
+        throw error;
+      }
+    }
+  },
+};
+
+
+export const BiometricAuthDisableAPI = {
+  disableBiometric: async (type) => {
+
+    try {
+      const userData = await getUserData();
+      const token = userData?.token;
+      const response = await apiClient.post('disableBiometric', {
+        type
+      }, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      return response;
+
+    } catch (error) {
+      let statusCode = error.response?.status ?? 408;
+
+      if (statusCode === 401) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
+      } else if (statusCode === 404) {
+        throw new NotFoundException(error.response?.data?.data?.error || 'Page Not found');
+      } else if (statusCode === 500) {
+        throw new ServerException(error.response?.data?.data?.error || 'Something went wrong.');
+      } else {
+        throw error;
+      }
+    }
+  },
+};
+
+
+export const TransferRequestAPI = {
+  transferReq: async () => {
+    try {
+      const userData = await getUserData();
+      const token = userData?.token;
+      const response = await apiClient.post('transfer_request', {
+      }, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      return response;
+
+    } catch (error) {
+      let statusCode = error.response?.status ?? 408;
+      if (statusCode === 401) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
+      } else if (statusCode === 404) {
+        throw new NotFoundException('Page Not Found');
+      } else if (statusCode === 500) {
+        throw new ServerException('Internal Server Error');
+      }
+      else {
+        throw error;
+      }
+    }
+  },
+};
+
+export const TransferRequestFilterAPI = {
+  transferReqFilter: async (from_date, to_date, subject, currency, status) => {
+    try {
+      const userData = await getUserData();
+      const token = userData?.token;
+      const response = await apiClient.post('transfer_request', {
+        from_date, to_date, subject, currency, status
+      }, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      return response;
+
+    } catch (error) {
+      let statusCode = error.response?.status ?? 408;
+      if (statusCode === 401) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+
+      } else if (statusCode === 404) {
+        throw new NotFoundException('Page Not Found');
+      } else if (statusCode === 500) {
+        throw new ServerException('Internal Server Error');
+      }
+      else {
+        throw error;
+      }
+    }
+  },
+};
+
+
+export const TransferReqPermitAPI = {
+  reqPermit: async () => {
+
+    try {
+      const userData = await getUserData();
+      const token = userData?.token;
+      const response = await apiClient.post('ViewTransferReqPermits', {
+
+      }, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      return response;
+
+    } catch (error) {
+      let statusCode = error.response?.status ?? 408;
+
+      if (statusCode === 401) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+      } else if (statusCode === 404) {
+        throw new NotFoundException('Page Not Found');
+      } else if (statusCode === 500) {
+        throw new ServerException('Internal Server Error');
+      } else {
+        throw error;
+      }
+    }
+  },
+};
+
+export const DeleteUserAPI = {
+  deleteUser: async (email, reason, agreeterms) => {
+
+    try {
+      const userData = await getUserData();
+      const token = userData?.token;
+      const response = await apiClient.post('deleteuser', {
+        email, reason, agreeterms
+      }, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      return response;
+
+    } catch (error) {
+      let statusCode = error.response?.status ?? 408;
+
+      if (statusCode === 401) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+      } else if (statusCode === 404) {
+        throw new NotFoundException('Page Not Found');
+      } else if (statusCode === 500) {
+        throw new ServerException('Internal Server Error');
+      } else {
+        throw error;
+      }
+    }
+  },
+};
+
+
+export const DeleteUserSendOTPAPI = {
+  deleteUserSendOTP: async (email, otp) => {
+
+    try {
+      const userData = await getUserData();
+      const token = userData?.token;
+      const response = await apiClient.post('delete_otp_verify', {
+        email, otp
+      }, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      return response;
+
+    } catch (error) {
+      let statusCode = error.response?.status ?? 408;
+
+      if (statusCode === 401) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+
+      }
+      else if (statusCode === 400) {
+        console.log('Raw Error Data:', error.response?.data);
+        const errorData = DeleteOTPErrorResponse.fromJson(error.response?.data);
+        console.log('Parsed Error Data:', errorData);
+        throw new BadRequestException(errorData);
+      } else if (statusCode === 404) {
+        throw new NotFoundException('Page Not Found');
+      } else if (statusCode === 500) {
+        throw new ServerException('Internal Server Error');
+      } else {
+        throw error;
+      }
+    }
+  },
+};
+
+
+export const UnreadMessageAPI = {
+  unreadmessage: async (ticketIds) => {
+    try {
+      const userData = await getUserData();
+      const token = userData?.token;
+
+      const response = await apiClient.post('getunreadmessage', {
+        ticket_id: ticketIds 
+      }, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      return response;
+    } catch (error) {
+      const statusCode = error.response?.status ?? 408;
+
+      if (statusCode === 401) {
+        throw new UnauthorisedException(error.response?.data?.message || 'Unauthorized');
+      } else if (statusCode === 400) {
+        throw new BadRequestException(error.response?.data);
+      } else if (statusCode === 404) {
+        throw new NotFoundException('Page Not Found');
+      } else if (statusCode === 500) {
+        throw new ServerException('Internal Server Error');
+      } else {
+        throw error;
+      }
+    }
+  }
 };

@@ -3,12 +3,8 @@ import {
   View,
   Text,
   TouchableOpacity,
-  Animated,
   StyleSheet,
   Image,
-  Dimensions,
-  Modal,
-  Button,
   InteractionManager
 } from 'react-native';
 
@@ -36,19 +32,7 @@ import KycInactiveIcon from '../styles/commonSVG/drawer/drawerInactive/kycInacti
 import SupportLightIcon from '../styles/commonSVG/drawer/drawerLight/supportLightIcon';
 import SupportDarkIcon from '../styles/commonSVG/drawer/drawerDark/supportDarkIcon';
 import SupportInactiveIcon from '../styles/commonSVG/drawer/drawerInactive/supportInactiveIcon';
-import DepositLight from '../styles/commonSVG/mainpage/light/deposit';
-import DepositLightIcon from '../styles/commonSVG/drawer/drawerLight/depositLightIcon';
-import DepositDarkIcon from '../styles/commonSVG/drawer/drawerDark/depositDarkIcon';
-import DepositInactiveIcon from '../styles/commonSVG/drawer/drawerInactive/depositInactiveIcon';
-import WithdrawLightIcon from '../styles/commonSVG/drawer/drawerLight/withdrawLightIcon';
-import WithdrawDarkIcon from '../styles/commonSVG/drawer/drawerDark/withdrawDarkIcon';
-import WithdrawInactiveIcon from '../styles/commonSVG/drawer/drawerInactive/withdrawInactiveIcon';
-import DepositHistoryLightIcon from '../styles/commonSVG/drawer/drawerLight/depositHistoryLightIcon';
-import DepositHistoryDarkIcon from '../styles/commonSVG/drawer/drawerDark/depositHistoryDarkIcon';
-import DepositHistoryInactiveIcon from '../styles/commonSVG/drawer/drawerInactive/depositHistoryInactiveIcon';
-import WithdrawHistoryLightIcon from '../styles/commonSVG/drawer/drawerLight/withdrawHistoryLightIcon';
-import WithdrawHistoryDarkIcon from '../styles/commonSVG/drawer/drawerDark/withdrawHistoryDarkIcon';
-import WithdrawHistoryInactiveIcon from '../styles/commonSVG/drawer/drawerInactive/withdrawHistoryInactiveIcon';
+
 import ReportLightIcon from '../styles/commonSVG/drawer/drawerLight/reportsLightIcon';
 import ReportDarkIcon from '../styles/commonSVG/drawer/drawerDark/reportsDarkIcon';
 import ReportsInactiveIcon from '../styles/commonSVG/drawer/drawerInactive/reportsInactiveIcon';
@@ -58,7 +42,7 @@ import NewsInactiveIcon from '../styles/commonSVG/drawer/drawerInactive/newsInac
 import LogoutLightIcon from '../styles/commonSVG/drawer/drawerLight/logoutLightIcon';
 import LogoutDarkIcon from '../styles/commonSVG/drawer/drawerDark/logoutDarkIcon';
 import LogoutInactiveIcon from '../styles/commonSVG/drawer/drawerInactive/logoutInactiveIcon';
-import { useNavigation, useFocusEffect } from '@react-navigation/native'; // Import navigation hook
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { getUserData } from './storage';
 import Logout from '../components/logout/logoutView';
 import { handleLogoutCall } from '../components/logout/logoutController';
@@ -79,19 +63,20 @@ import RemoteProfileImage from '../styles/remoteProfileImage';
 import ReqWalletInactiveIcon from '../styles/commonSVG/reqWallet/reqWalletInactive';
 import ReqWalletLightIcon from '../styles/commonSVG/reqWallet/reqWalletLight';
 import ReqWalletDarkIcon from '../styles/commonSVG/reqWallet/reqWalletDark';
-
-const { width } = Dimensions.get('window');
-
-const Drawer = ({ visible, onClose, setCurrentTab }) => {
+import { handleTransferRequestPermit } from '../components/transferRequest/transferReqController';
+import TransferLightIcon from '../styles/commonSVG/drawer/drawerLight/transferLightIcon';
+import TransferDarkIcon from '../styles/commonSVG/drawer/drawerDark/transferDarkIcon';
+import TransferInactiveIcon from '../styles/commonSVG/drawer/drawerInactive/transferInactiveIcon';
+import { SafeAreaView } from 'react-native-safe-area-context';
+const Drawer = ({ closeDrawer }) => {
   const [mode, setMode] = useState(true);
+  const [data, setData] = useState(false);
+
   const { theme, isLightTheme, toggleTheme } = useTheme();
   const [activeDrawerItem, setActiveDrawerItem] = useState('');
   const navigation = useNavigation();
   const [userData, setUserData] = useState({ username: '', email: '', token: '' });
-  const [isModalVisible, setModalVisible] = useState(false); // Bottom Sheet visibility
-  const [slideAnim] = useState(new Animated.Value(width)); // Start from the right
-
-  const [bottomSheetAnim] = useState(new Animated.Value(0)); // Bottom sheet animation
+  const [isModalVisible, setModalVisible] = useState(false);
   const toastRef = useRef(null);
 
 
@@ -108,17 +93,16 @@ const Drawer = ({ visible, onClose, setCurrentTab }) => {
     }, [])
   );
 
+
+  useFocusEffect(
+    useCallback(() => {
+      handleTransferRequestPermit(setData, toastRef);
+    }, [])
+  );
+
   useEffect(() => {
     setMode(isLightTheme);
   }, [isLightTheme]);
-
-  useEffect(() => {
-    Animated.timing(slideAnim, {
-      toValue: visible ? 0 : width, // Move to 0 when opening, move right when closing
-      duration: 300,
-      useNativeDriver: false,
-    }).start();
-  }, [visible]);
 
   const handleModeToggle = (newMode) => {
     setMode(newMode);
@@ -132,114 +116,90 @@ const Drawer = ({ visible, onClose, setCurrentTab }) => {
 
   const handleDrawerItemPress = (item) => {
     setActiveDrawerItem(item);
-    setTimeout(() => {
 
-      InteractionManager.runAfterInteractions(() => {
-        onClose();
-        if (item === 'Logout') {
-          setModalVisible(true);
-          setActiveDrawerItem('');
-        } else {
-          Animated.timing(slideAnim, {
-            toValue: -300,
-            duration: 300,
-            useNativeDriver: false,
-          }).start(() => {
-            switch (item) {
-              case 'Dashboard':
-                navigation.reset({
-                  index: 0,
-                  routes: [{ name: 'MainPage', params: { tab: '0' } }],
-                }); break;
-              case 'My Account':
-                navigation.navigate('My Account');
-                break;
-              case 'Security':
-                navigation.navigate('Security');
-                break;
-              case 'KYC':
-                navigation.navigate('KYC');
-                break;
-              case 'Support':
-                navigation.navigate('Support');
-                break;
-              case 'Reports':
-                navigation.navigate('Reports');
-                break;
-              case 'Request New Wallet':
-                navigation.navigate('Request New Wallet');
-                break;
-              case 'Request New Account':
-                navigation.navigate('Request New Account');
-                break;
-              case 'Request New Card':
-                navigation.navigate('Request New Card');
-                break;
-              case 'Cards':
-                navigation.navigate('Cards');
-                break;
-              case 'News':
-                navigation.navigate('NewsStack');
-                break;
-
-              default:
-                break;
-            }
-            setActiveDrawerItem('');
-
-            if (item === 'Logout') {
-              // Now trigger the bottom sheet animation after drawer closes
-              Animated.spring(bottomSheetAnim, {
-                toValue: 0, // Slide the bottom sheet up
-                friction: 8,
-                tension: 100,
-                useNativeDriver: true,
-              }).start();
-            }
+    const navigateToRoute = () => {
+      switch (item) {
+        case 'Dashboard':
+          navigation.reset({
+            index: 0,
+            routes: [{ name: 'MainPage', params: { tab: '0' } }],
           });
-        }
-      });
-    }, 300); // Adjust delay time if needed
+          break;
+        case 'My Account':
+          navigation.navigate('My Account');
+          break;
+        case 'Security':
+          navigation.navigate('Security');
+          break;
+        case 'KYC':
+          navigation.navigate('KYC');
+          break;
+        case 'Support':
+          navigation.navigate('Support');
+          break;
+        case 'Reports':
+          navigation.navigate('Reports');
+          break;
+        case 'Request New Wallet':
+          navigation.navigate('Request New Wallet');
+          break;
+        case 'Transfer Request':
+          navigation.navigate('Transfer Request');
+          break;
+        case 'Request New Account':
+          navigation.navigate('Request New Account');
+          break;
+        case 'Request New Card':
+          navigation.navigate('Request New Card');
+          break;
+        case 'Cards':
+          navigation.navigate('Cards');
+          break;
+        case 'News':
+          navigation.navigate('NewsStack');
+          break;
+        default:
+          break;
+      }
+      setActiveDrawerItem('');
+    };
+
+    if (item === 'Logout') {
+      closeDrawer?.();
+      setModalVisible(true);
+      setActiveDrawerItem('');
+      return;
+    }
+
+    closeDrawer?.();
+    setTimeout(() => {
+      InteractionManager.runAfterInteractions(navigateToRoute);
+    }, 200);
   };
 
-
-  return (
-    <View style={StyleSheet.absoluteFill}>
-      {visible && (
-        <TouchableOpacity
-          style={styles.overlay}
-          onPress={onClose}
-          activeOpacity={1}
-        />
-      )}
-
-      <Modal visible={visible} transparent>
-
-        <Animated.View style={[styles.drawer, { right: slideAnim, backgroundColor: theme.background }]}>
-          <View style={styles.container}>
-            <View style={styles.welcome}>
-              <View style={styles.row}>
-                <View style={styles.profileImgBg}>
-                  <RemoteProfileImage imageUrl={userData.profileImage} style={styles.iconStyle} />
-
-                </View>
-                <View style={styles.space}></View>
-                <View>
-                  <Text style={[styles.sideMenuSubtitle, { color: theme.text.heading }]}>{userData.username || 'Guest'}</Text>
-                  <Text style={[styles.sideMenuHint, { color: theme.text.subHeading }]}>{userData.email || 'Guest'}</Text>
-                </View>
-
-              </View>
-
+  return (  
+    <View style={[styles.drawerContainer, { backgroundColor: theme.background }]}>
+      <View style={styles.container}>
+        <View style={styles.welcome}>
+          <View style={styles.row}>
+            <View style={styles.profileImgBg}>
+              <RemoteProfileImage imageUrl={userData.profileImage} style={styles.iconStyle} />
             </View>
-            <TouchableOpacity onPress={onClose}>
-              {isLightTheme ? <LightCloseIcon /> : <DarkCloseIcon />}
-            </TouchableOpacity>
+            <View style={styles.space}></View>
+            <View>
+              <Text style={[styles.sideMenuSubtitle, { color: theme.text.heading }]}>{userData.username || 'Guest'}</Text>
+              <Text style={[styles.sideMenuHint, { color: theme.text.subHeading }]}>{userData.email || 'Guest'}</Text>
+            </View>
           </View>
+        </View>
+        <TouchableOpacity onPress={closeDrawer}>
+          {isLightTheme ? <LightCloseIcon /> : <DarkCloseIcon />}
+        </TouchableOpacity>
+      </View>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView showsVerticalScrollIndicator={false}>
 
-            <View style={styles.columnContainer}>
+        <View style={styles.columnContainer}>
 
 
               <TouchableOpacity onPress={() => handleDrawerItemPress('Dashboard')}>
@@ -282,7 +242,6 @@ const Drawer = ({ visible, onClose, setCurrentTab }) => {
                     <SecurityInactiveIcon />
                   )}
                   <View style={styles.space}></View>
-
 
                   {activeDrawerItem === 'Security' ? <Text style={[styles.sideMenuSubtitle, { color: theme.text.heading }]}>Security</Text>
                     : <Text style={[styles.sideMenuSubtitle, { color: theme.text.subHeading }]}>Security</Text>
@@ -406,7 +365,7 @@ const Drawer = ({ visible, onClose, setCurrentTab }) => {
                   }
                 </View>
               </TouchableOpacity>
-              
+
               <TouchableOpacity onPress={() => handleDrawerItemPress('Request New Wallet')}>
                 <View style={[
                   styles.drawerNav,
@@ -422,6 +381,27 @@ const Drawer = ({ visible, onClose, setCurrentTab }) => {
                   }
                 </View>
               </TouchableOpacity>
+              {data &&
+
+                <TouchableOpacity onPress={() => handleDrawerItemPress('Transfer Request')}>
+                  <View style={[
+                    styles.drawerNav,
+                    activeDrawerItem === 'Transfer Request' && { backgroundColor: (isLightTheme ? '#FFDD55' : '#2B250E'), borderRadius: 15, },
+                  ]}>
+                    {activeDrawerItem === 'Transfer Request' ? (isLightTheme ? <TransferLightIcon /> : <TransferDarkIcon />) : (
+                      <TransferInactiveIcon />
+                    )}
+                    <View style={styles.space}></View>
+
+                    {activeDrawerItem === 'Transfer Request' ? <Text style={[styles.sideMenuSubtitle, { color: theme.text.heading }]}>Transfer Request</Text>
+                      : <Text style={[styles.sideMenuSubtitle, { color: theme.text.subHeading }]}>Transfer Request</Text>
+                    }
+                  </View>
+                </TouchableOpacity>
+
+
+              }
+
 
               <TouchableOpacity onPress={() => handleDrawerItemPress('Request New Account')}>
                 <View style={[
@@ -541,22 +521,14 @@ const Drawer = ({ visible, onClose, setCurrentTab }) => {
 
 
           </ScrollView>
-        </Animated.View>
-      </Modal>
       <ToastNotification ref={toastRef} />
 
       <Logout
         isVisible={isModalVisible}
         onClose={() => {
           setModalVisible(false);
-          Animated.timing(bottomSheetAnim, {
-            toValue: 0, // Reset position when the bottom sheet is closed
-            duration: 300,
-            useNativeDriver: true,
-          }).start();
         }}
         onLogout={handleLogout}
-        animation={bottomSheetAnim}
       />
     </View>
   );
@@ -579,7 +551,9 @@ const styles = StyleSheet.create({
   },
   drawerNav: {
     flexDirection: 'row',
-    padding: 13,
+    padding: 11,
+    alignContent: 'center',
+    alignItems: 'center'
 
 
   },
@@ -645,9 +619,10 @@ const styles = StyleSheet.create({
     marginVertical: 10,
     alignItems: 'center',
   },
-  overlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+  drawerContainer: {
+    flex: 1,
+    padding: 15,
+    borderRadius: 15,
   },
   container: {
     flexDirection: 'row',
@@ -661,17 +636,11 @@ const styles = StyleSheet.create({
     paddingLeft: 5,
     paddingBottom: 0,
   },
-  drawer: {
-    position: 'absolute',
-    top: 2,
-    bottom: 5,
-    width: 320,
-    padding: 15,
-    borderRadius: 15
-  },
   sideMenuSubtitle: {
     fontSize: wp('3.5'),
     fontFamily: 'DMSans-SemiBold',
+    alignContent: 'center',
+    alignItems: 'center'
   },
   space: {
     width: 10
@@ -696,25 +665,6 @@ const styles = StyleSheet.create({
     paddingTop: 1,
     fontSize: 14,
     fontFamily: 'DMSans-SemiBold',
-  },
-  modalOverlay: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-  },
-  bottomSheet: {
-    width: '100%',
-    backgroundColor: 'white',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 20,
-    paddingBottom: 30,
-  },
-
-  buttonContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
   },
 });
 

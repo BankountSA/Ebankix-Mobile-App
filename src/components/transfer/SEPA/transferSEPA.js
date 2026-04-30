@@ -1,4 +1,4 @@
-import { View, Text, Modal, StatusBar, SafeAreaView, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
+import { View, Text, Modal, StatusBar, Image, Button, TouchableOpacity, Animated, StyleSheet, ImageBackground, Dimensions, FlatList, ScrollView, TextInput, BackHandler } from 'react-native';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import TextStyle from '../../../styles/TextStyle/textStyle';
 import { useTheme } from '../../../context/ThemeProvider';
@@ -18,14 +18,12 @@ import { handleCountryList } from '../../KYC/kycController';
 import CheckIcon from '../../../styles/commonSVG/register/check';
 import DarkCheckIcon from '../../../styles/commonSVG/register/darkCheck';
 import UncheckIcon from '../../../styles/commonSVG/register/uncheck';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const screenHeight = Dimensions.get('window').height;
 const screenWidth = Dimensions.get('window').width;
 
-
 export default function SEPAView() {
-
-
 
     const { theme, isLightTheme } = useTheme();
     const navigation = useNavigation(); // Initialize navigation
@@ -42,10 +40,9 @@ export default function SEPAView() {
 
     const [isCountryDropdownVisible, setIsCountryDropdownVisible] = useState(false);
 
-
     useFocusEffect(
         useCallback(() => {
-            handleGetAccountDetails(setIsLoading, setAccData, setOtherData);
+            handleGetAccountDetails(setIsLoading, setAccData, setOtherData, toastRef);
         }, [])
     );
     const handleCountryDropdownToggle = () => {
@@ -55,7 +52,6 @@ export default function SEPAView() {
     const toggleCheckbox = (currentValue) => {
         setSelection(!isSelected); // Toggle the checkbox state
     };
-
 
     useFocusEffect(
         useCallback(() => {
@@ -67,8 +63,6 @@ export default function SEPAView() {
         }, [])
     );
 
-
-
     const accDebitOptions = accData.length
         ? accData.map((item) => ({
             id: item.id,
@@ -78,8 +72,6 @@ export default function SEPAView() {
             accType: item.corporateAccType ? item.corporateAccType : item.accountType
         }))
         : [{ id: '0', label: 'No accounts found' }];
-
-
 
     useEffect(() => {
         const backAction = () => {
@@ -92,13 +84,11 @@ export default function SEPAView() {
         return () => backHandler.remove();
     }, [navigation]);
 
-
     const countryOption = countryData.map((item) => ({
         id: item.id,
         label: item.name,
         value: item.name
     }));
-
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
@@ -115,10 +105,13 @@ export default function SEPAView() {
                     <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backIcon}>
                         {isLightTheme ? <LightBackIcon /> : <DarkBackIcon />}
                     </TouchableOpacity>
-                    <Text style={TextStyle(theme).title}>Outgoing SEPA Transfer </Text>
+                    <View style={styles.space} />
+                    <Text style={TextStyle(theme).title}>SEPA Transfer </Text>
                 </View>
                 <View style={styles.spaceVerticalSmall}></View>
-                <Formik
+                <Text style={TextStyle(theme).noRecord}>Coming soon ....</Text>
+
+                {/* <Formik
                     initialValues={{ debitAccount: '', creditAccount: '', amountToTransfer: '', description: '' }}
                     validationSchema={TBAValidationSchema}
                     onSubmit={(values, { resetForm }) => {
@@ -195,8 +188,6 @@ export default function SEPAView() {
                                 <Text style={TextStyle(theme).error}>{errors.amountToTransfer}</Text>
                             )}
 
-
-
                             <View style={styles.sideMenuRowStyle}>
                                 <View style={styles.spaceVerticalSmall} />
                                 <View>
@@ -218,7 +209,6 @@ export default function SEPAView() {
 
                     
                 
-
 
                             <View style={styles.sideMenuRowStyle}>
                                 <View style={styles.spaceVerticalSmall} />
@@ -271,7 +261,6 @@ export default function SEPAView() {
                                 <Text style={TextStyle(theme).error}>{errors.amountToTransfer}</Text>
                             )}
 
-
                             <Text style={TextStyle(theme).editProfileText}>Description</Text>
                             <TextInput
                                 style={[TextStyle(theme).input, { minHeight: 80, maxHeight: 150, textAlignVertical: 'top' }]}
@@ -313,7 +302,6 @@ export default function SEPAView() {
                                             />
                                         </TouchableOpacity>
 
-
                                     ) : (
                                         <View
                                             style={{
@@ -331,30 +319,7 @@ export default function SEPAView() {
                                     )}
                                 </TouchableOpacity>
 
-                                {/* <FilePickerBottomSheet
-                                    isPickingMedia={isPickingMedia}
-                                    isVisible={isSheetVisible}
-                                    onClose={() => setSheetVisible(false)}
-                                    onFileSelect={(fileUri) => {
-                                        if (!fileUri) return;
-
-                                        const fileExtension = fileUri.split(".").pop().toLowerCase();
-                                        const fileType =
-                                            fileExtension === "pdf" ? "application/pdf" : `image/${fileExtension}`;
-
-                                        const fileObject = {
-                                            uri: fileUri,
-                                            type: fileType,
-                                            name: `document_${Date.now()}.${fileExtension}`,
-                                        };
-
-                                        setFieldValue(selectedFieldName, fileObject);
-                                        setSheetVisible(false);
-                                    }}
-                                    setFieldValue={setFieldValue}
-                                    fieldName={selectedFieldName}
-                                /> */}
-
+                    
 
                             </View>
 
@@ -369,7 +334,6 @@ export default function SEPAView() {
                                     title="Cancel" />
                                 <View style={styles.space} />
                                 <View style={styles.space} />
-
 
                                 <SubmitButton
                                     onPress={
@@ -387,9 +351,6 @@ export default function SEPAView() {
                             <View style={styles.spaceVerticalLarge} />
                             <View style={styles.spaceVerticalLarge} />
 
-
-
-                            {/* Account Selection Modal */}
                             <Modal visible={isDropdownVisible} transparent animationType="fade">
                                 <TouchableOpacity style={styles.modalOverlay} onPress={() => setIsDropdownVisible(false)}>
                                     <View style={styles.modalContent}>
@@ -419,10 +380,9 @@ export default function SEPAView() {
                                 </TouchableOpacity>
                             </Modal>
 
-
                         </ScrollView>
                     )}
-                </Formik>
+                </Formik> */}
             </View>
             {!isLoading && (
                 <View></View>
@@ -430,7 +390,6 @@ export default function SEPAView() {
         </SafeAreaView>
     );
 }
-
 
 const styles = StyleSheet.create({
 
@@ -443,7 +402,7 @@ const styles = StyleSheet.create({
     },
     backIcon: {
         position: 'absolute',
-        left: 6,
+        left: 0,
         zIndex: 100,  
       },
 
@@ -840,6 +799,5 @@ const styles = StyleSheet.create({
         color: "#000",
         fontWeight: "bold",
     },
-
 
 });
