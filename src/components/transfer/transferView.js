@@ -268,6 +268,7 @@ const TransferView = ({ openDrawer = () => {} }) => {
 
                         )}
 
+                        {transferTypes.includes('sepa') && (
                         <Animatable.View
                             delay={500}
                         >
@@ -302,7 +303,9 @@ const TransferView = ({ openDrawer = () => {} }) => {
 
                             <View style={styles.spaceVerticalSmall}></View>
                         </Animatable.View>
+                        )}
 
+                        {transferTypes.includes('cft') && (
                         <Animatable.View
                             delay={500}
                         >
@@ -335,7 +338,9 @@ const TransferView = ({ openDrawer = () => {} }) => {
                             </TouchableOpacity>
                             <View style={styles.spaceVerticalSmall}></View>
                         </Animatable.View>
+                        )}
 
+                        {transferTypes.includes('bsc') && (
                         <Animatable.View
                             delay={500}
                         >
@@ -368,6 +373,7 @@ const TransferView = ({ openDrawer = () => {} }) => {
 
                             <View style={styles.spaceVerticalSmall}></View>
                         </Animatable.View>
+                        )}
 
                         {transferTypes.includes('iwt') && (
                             <>

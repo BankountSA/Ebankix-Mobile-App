@@ -106,7 +106,7 @@ export const handleResetPassword = async (values, resetForm, setLoading, navigat
       toastRef.current?.show(error.message, 'error', 400);
     } else {
 
-      const errorMessage = error.response?.data?.data.error;
+      const errorMessage = error.response?.data?.data?.error || error.response?.data?.message || 'Something went wrong';
       console.log('error', errorMessage);
 
       toastRef.current?.show(errorMessage, 'error', 400);

@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, StyleSheet, ActivityIndicator, BackHandler } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { getUserData } from '../../../utils/storage';
+import { Buffer } from 'buffer';
 
 const Exchange = () => {
   const [userData, setUserData] = useState({ id: '' });
@@ -52,13 +53,13 @@ const Exchange = () => {
 
   let base64UserId = '';
   try {
-    base64UserId = btoa(userData.id);
+    base64UserId = Buffer.from(String(userData.id)).toString('base64');
   } catch (e) {
     ("Error encoding user id to base64:", userData.id, e);
   }
 
   // const SwapURL = 'https://new.demozab.com/ebankix/widget';
- const SwapURL = 'http://swapwidget.ebankix.com/';
+ const SwapURL = 'https://swapwidget.ebankix.com/';
   const encodedUserId = base64UserId;
   const fullUri = `${SwapURL}?userid=${encodedUserId}`;
 

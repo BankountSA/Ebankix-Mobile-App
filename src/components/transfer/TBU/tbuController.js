@@ -145,7 +145,7 @@ export const fetchTransactionFeeDebounced = debounce((from_account, to_account, 
 
         })
         .catch((error) => {
-            setFeeError(error.data.error);
+            setFeeError(error?.response?.data?.data?.error || error?.message || 'Unable to fetch fee');
         });
 }, 500);
 

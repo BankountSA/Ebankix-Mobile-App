@@ -160,7 +160,7 @@ export const fetchTransactionFeeDebouncedOWT = debounce((from_account, currency,
             setExchangeRate(data.exchange_rate);
         })
         .catch((error) => {
-            setFeeError(error.data.error);
+            setFeeError(error?.response?.data?.data?.error || error?.message || 'Unable to fetch fee');
         });
 }, 500);
 

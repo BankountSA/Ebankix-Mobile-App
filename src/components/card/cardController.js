@@ -142,9 +142,10 @@ export const handleCardList = async (setLoading, setData, toastRef) => {
         setData(cardList);
         console.log('Card List:', cardList);
       }
-      setLoading(false);
 
     }
+
+    setLoading(false);
 
 
 

@@ -26,7 +26,6 @@ export const handleEmailSendOTP = async (navigation, toastRef, email) => {
             }, 3000);
         
     } catch (error) {
-        setLoading(false);
         if (error instanceof UnauthorisedException) {
            return;
             // toastRef.current?.show(error.message, 'error', 400);
@@ -85,7 +84,6 @@ export const handleDisableGoogle2FA = async (navigation, toastRef, twoFA) => {
       
         
     } catch (error) {
-        setLoading(false);
         if (error instanceof UnauthorisedException) {
           return;
             //  toastRef.current?.show(error.message, 'error', 400);
@@ -133,7 +131,6 @@ export const handleDisableEmail2FA = async (navigation, toastRef, twoFA) => {
       
         
     } catch (error) {
-        setLoading(false);
         if (error instanceof UnauthorisedException) {
             return;
             //toastRef.current?.show(error.message, 'error', 400);

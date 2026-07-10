@@ -26,12 +26,7 @@ export const handleLogoutCall = async (navigation) => {
 
       console.log('Logout successful:', response);
 
-      await clearUserData();
-      console.log("User data cleared. Navigating now...");
-      
-      if (navigationRef.isReady()) {
-        navigationRef.dispatch(StackActions.replace('Login'));
-      }
+      // clearUserData() + navigation handled in the finally block below.
 
       //navigation.reset({ index: 0, routes: [{ name: "Login" }] });
      //navigation.dispatch(StackActions.replace('Login'));
@@ -44,16 +39,20 @@ export const handleLogoutCall = async (navigation) => {
   } catch (error) {
     if (error instanceof UnauthorisedException) {
       console.log("Session expired. Logging out user.");
-      await clearUserData();
-      navigation?.reset({ index: 0, routes: [{ name: "Login" }] });
-      
-    } 
+      // clearUserData() + navigation handled in the finally block below.
+    }
     else if (error instanceof NotFoundException) {
-      toastRef.current?.show(error.message, 'error', 400);
+      console.log('Logout NotFoundException:', error.message);
     } else if (error instanceof ServerException) {
-      toastRef.current?.show(error.message, 'error', 400);
+      console.log('Logout ServerException:', error.message);
     } else {
-      toastRef.current?.show(error.message, 'error', 400);
+      console.log('Logout error:', error.message);
+    }
+  } finally {
+    // Ensure local user state is cleared regardless of API outcome.
+    await clearUserData();
+    if (navigationRef.isReady()) {
+      navigationRef.dispatch(StackActions.replace('Login'));
     }
   }
 };

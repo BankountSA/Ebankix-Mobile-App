@@ -100,10 +100,10 @@ export class DashboardResponse {
     static fromJson(json) {
         return new DashboardResponse(
             json.success,
-            json.data.user,
-            json.data.email,
-            json.data.user_accounts ? json.data.user_accounts.map(UserAccount.fromJson) : [],
-            json.data.recent_transactions ? json.data.recent_transactions.map(RecentTransaction.fromJson) : [],
+            json.data?.user,
+            json.data?.email,
+            json.data?.user_accounts ? json.data.user_accounts.map(UserAccount.fromJson) : [],
+            json.data?.recent_transactions ? json.data.recent_transactions.map(RecentTransaction.fromJson) : [],
             json.message
         );
     }

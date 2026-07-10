@@ -1,4 +1,4 @@
-import { ServerException, UnauthorisedException, NotFoundException } from '../../utils/exception';
+import { ServerException, UnauthorisedException, NotFoundException, BadRequestException } from '../../utils/exception';
 import { CountryListAPI, KycDetailsAPI, KycSubmit, OndatoKYCAPI } from '../../api_service/service';
 import { KycResponse } from '../../model/kyc/kycDetailsModel';
 import { CountryListResponse } from '../../model/countryListModel';
@@ -198,8 +198,16 @@ export const handleKYC = async (setLoading, toastRef) => {
 
 
       const parsedResponse = OndatoKycVerificationResponse.fromJson(response.data);
-      const redirectURL = parsedResponse.data.redirectUrl;
-      Linking.openURL(redirectURL);
+      const redirectURL = parsedResponse.data?.redirectUrl;
+      if (redirectURL) {
+        try {
+          await Linking.openURL(redirectURL);
+        } catch (e) {
+          toastRef.current?.show("Unable to open verification link", "error", 400);
+        }
+      } else {
+        toastRef.current?.show("Verification link unavailable", "error", 400);
+      }
 
 
 
@@ -217,6 +225,8 @@ export const handleKYC = async (setLoading, toastRef) => {
       toastRef.current?.show(error.message, 'error', 400);
     } else if (error instanceof ServerException) {
       toastRef.current?.show(error.message, 'error', 400);
+    } else if (error instanceof BadRequestException) {
+      toastRef.current?.show(error.getFirstErrorMessage?.() || "KYC verification is temporarily unavailable", "error", 400);
     } else {
       toastRef.current?.show(error.message, 'error', 400);
     }

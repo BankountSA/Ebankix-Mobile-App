@@ -27,6 +27,7 @@ const BASE_URL = 'https://api.ebankix.com/api/';
 
 const apiClient = axios.create({
   baseURL: BASE_URL,
+  timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
     'X-Client-Type': 'mobile',
@@ -51,7 +52,7 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !error.config?.url?.includes('login')) {
       console.log('⚠️ 401 Unauthorized - logging out...');
       await clearUserData();
       useSessionStore.getState().expireSession();

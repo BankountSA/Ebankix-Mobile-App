@@ -273,9 +273,9 @@ const PendingListItem = ({item, isVisible}) => {
             <Text style={TextStyle(theme).startText}>Ticket ID</Text>
             <View style={styles.spaceBwText} />
             <Text style={[TextStyle(theme).endboldText]}>
-              {item.txnId.length > maxLength
+              {item?.txnId && item.txnId.length > maxLength
                 ? item.txnId.substring(0, maxLength) + '...'
-                : item.txnId}
+                : item?.txnId || ''}
             </Text>
           </View>
         </View>
@@ -837,12 +837,12 @@ const AccountView = ({openDrawer = () => {}}) => {
 
     if (showPending) {
       const filteredData = pendingTransaction.filter(item =>
-        item.txnId.toLowerCase().includes(text.toLowerCase()),
+        item.txnId?.toLowerCase().includes(text.toLowerCase()),
       );
       setFilteredPendingTransactionList(filteredData);
     } else {
       const filteredData = completedTransaction.filter(item =>
-        item.txnId.toLowerCase().includes(text.toLowerCase()),
+        item.txnId?.toLowerCase().includes(text.toLowerCase()),
       );
       setFilteredTransactionList(filteredData);
     }

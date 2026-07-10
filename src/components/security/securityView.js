@@ -244,7 +244,7 @@ export default function Security() {
   };
 
   const bounceAndNavigateBiometricEnable = async () => {
-    if (!userData || !userData.biometricStatus) {
+    if (!userData) {
       console.log('User data is not available');
       return;
     }

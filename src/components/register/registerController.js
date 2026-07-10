@@ -49,10 +49,10 @@ export const handleRegister = async (values, resetForm, setLoading, navigation, 
     } else if (error instanceof ServerException) {
       toastRef.current?.show(error.message, 'error', 400);
     } else {
+      const errorMessage = error.response?.data?.message || error.message || 'Something went wrong';
       console.log('error', errorMessage);
 
-      // const errorMessage = error.response.data.message;
-      // toastRef.current?.show(errorMessage, 'error', 400);
+      toastRef.current?.show(errorMessage, 'error', 400);
     }
   }
 };

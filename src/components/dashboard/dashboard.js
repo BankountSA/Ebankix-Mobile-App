@@ -389,9 +389,9 @@ const Dashboard = ({ openDrawer = () => { } }) => {
                               </Text>
                               <View style={styles.spaceBwText} />
                               <Text style={TextStyle(theme).endboldText}>
-                                {item.txnId.length > maxLength
+                                {item?.txnId && item.txnId.length > maxLength
                                   ? `${item.txnId.substring(0, maxLength)}...`
-                                  : item.txnId}
+                                  : item?.txnId || 'N/A'}
                               </Text>
                             </View>
                           </View>
